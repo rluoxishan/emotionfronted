@@ -1,0 +1,863 @@
+<template>
+	<div class="layout-padding">
+		<div class="layout-padding-auto layout-padding-view">
+			<el-row v-show="showSearch">
+				<el-form ref="queryRef" :inline="true" :model="state.queryForm" @keyup.enter="getDataList">
+					<el-form-item :label="$t('customUser.userType')" prop="userType">
+						<el-select
+							v-model="state.queryForm.userType"
+							clearable
+							class="w100"
+							:placeholder="$t('customUser.userTypeTip')"
+							:disabled="!!routeScopedUserType"
+						>
+							<el-option v-for="item in custom_user_type" :key="item.value" :label="item.label" :value="item.value" />
+						</el-select>
+					</el-form-item>
+					<el-form-item :label="$t('customUser.accountOrPhone')" prop="accountOrPhone">
+						<el-input v-model="state.queryForm.accountOrPhone" :placeholder="$t('customUser.accountOrPhoneTip')" clearable class="w150" />
+					</el-form-item>
+					<el-form-item :label="$t('customUser.realName')" prop="realName">
+						<el-input v-model="state.queryForm.realName" :placeholder="$t('customUser.realNameTip')" clearable class="w120" />
+					</el-form-item>
+					<el-form-item :label="$t('customUser.gender')" prop="gender">
+						<el-select v-model="state.queryForm.gender" clearable class="w100" :placeholder="$t('customUser.queryAll')">
+							<el-option v-for="item in gender" :key="item.value" :label="item.label" :value="item.value" />
+						</el-select>
+					</el-form-item>
+					<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
+						<el-input v-model="state.queryForm.nickname" :placeholder="$t('customUser.queryNicknameTip')" clearable class="w120" />
+					</el-form-item>
+					<el-form-item :label="$t('customUser.workCode')" prop="workCode">
+						<el-input v-model="state.queryForm.workCode" :placeholder="$t('customUser.queryWorkCodeTip')" clearable class="w120" />
+					</el-form-item>
+					<el-form-item :label="$t('customUser.status')" prop="status">
+						<el-select v-model="state.queryForm.status" clearable class="w110" :placeholder="$t('customUser.queryAll')">
+							<el-option v-for="item in custom_user_status" :key="item.value" :label="item.label" :value="Number(item.value)" />
+						</el-select>
+					</el-form-item>
+					<div class="query-line-break"></div>
+					<el-form-item :label="$t('customUser.lblCollege')" prop="studentCollegeId">
+						<el-select
+							v-model="state.queryForm.studentCollegeId"
+							clearable
+							filterable
+							remote
+							class="w150"
+							:placeholder="$t('customUser.queryCollegeTip')"
+							:remote-method="remoteQueryCollege"
+							:loading="qCollegeLoading"
+							@visible-change="(v: boolean) => v && remoteQueryCollege('')"
+							@change="onQueryCollegeChange"
+						>
+							<el-option v-for="o in qCollegeOptions" :key="o.value" :label="o.label" :value="o.value" />
+						</el-select>
+					</el-form-item>
+					<el-form-item :label="$t('customUser.lblMajor')" prop="studentMajorId">
+						<el-select
+							v-model="state.queryForm.studentMajorId"
+							clearable
+							filterable
+							remote
+							class="w150"
+							:disabled="!state.queryForm.studentCollegeId"
+							:placeholder="$t('customUser.queryMajorTip')"
+							:remote-method="remoteQueryMajor"
+							:loading="qMajorLoading"
+							@visible-change="(v: boolean) => v && remoteQueryMajor('')"
+							@change="onQueryMajorChange"
+						>
+							<el-option v-for="o in qMajorOptions" :key="o.value" :label="o.label" :value="o.value" />
+						</el-select>
+					</el-form-item>
+					<el-form-item :label="$t('customUser.lblClass')" prop="studentClassId">
+						<el-select
+							v-model="state.queryForm.studentClassId"
+							clearable
+							filterable
+							remote
+							class="w150"
+							:disabled="!state.queryForm.studentMajorId"
+							:placeholder="$t('customUser.queryClassTip')"
+							:remote-method="remoteQueryClass"
+							:loading="qClassLoading"
+							@visible-change="(v: boolean) => v && remoteQueryClass('')"
+						>
+							<el-option v-for="o in qClassOptions" :key="o.value" :label="o.label" :value="o.value" />
+						</el-select>
+					</el-form-item>
+					<el-form-item>
+						<el-button icon="Search" type="primary" @click="getDataList">{{ $t('common.queryBtn') }}</el-button>
+						<el-button icon="Refresh" @click="resetQuery">{{ $t('common.resetBtn') }}</el-button>
+					</el-form-item>
+				</el-form>
+			</el-row>
+			<el-row>
+				<div class="mb8" style="width: 100%">
+					<el-button v-auth="'custom_user_add'" icon="folder-add" type="primary" @click="userDialogRef.openDialog()">
+						{{ $t('common.addBtn') }}
+					</el-button>
+					<el-button
+						plain
+						v-auth="'custom_user_del'"
+						:disabled="multiple"
+						class="ml10"
+						icon="Delete"
+						type="primary"
+						@click="handleDelete(selectObjs)"
+					>
+						{{ $t('common.delBtn') }}
+					</el-button>
+					<right-toolbar v-model:showSearch="showSearch" @queryTable="getDataList" class="ml10 mr20" style="float: right" />
+				</div>
+			</el-row>
+			<el-table
+				v-loading="state.loading"
+				:data="state.dataList"
+				@selection-change="handleSelectionChange"
+				border
+				:cell-style="tableStyle.cellStyle"
+				:header-cell-style="tableStyle.headerCellStyle"
+				table-layout="fixed"
+			>
+				<el-table-column :selectable="handleSelectable" type="selection" width="40" />
+				<el-table-column :label="$t('sysuser.index')" type="index" width="50" fixed="left" />
+				<el-table-column :label="$t('customUser.loginAccount')" prop="loginAccount" fixed="left" show-overflow-tooltip width="100" />
+				<el-table-column :label="$t('customUser.realName')" prop="realName" show-overflow-tooltip width="88" />
+				<el-table-column :label="$t('sysuser.nickname')" prop="nickname" show-overflow-tooltip width="88" />
+				<el-table-column :label="$t('sysuser.phone')" prop="phone" show-overflow-tooltip width="108" />
+				<el-table-column :label="$t('customUser.userType')" width="78" show-overflow-tooltip>
+					<template #default="scope">
+						<dict-tag :options="custom_user_type" :value="scope.row.userType" />
+					</template>
+				</el-table-column>
+				<el-table-column :label="$t('customUser.status')" width="80" show-overflow-tooltip>
+					<template #default="scope">
+						<dict-tag v-if="scope.row.status === 0 || scope.row.status === 1" :options="custom_user_status" :value="scope.row.status" />
+						<span v-else>{{ scope.row.status }}</span>
+					</template>
+				</el-table-column>
+				<el-table-column :label="$t('customUser.orgAffiliation')" width="200" show-overflow-tooltip>
+					<template #default="scope">
+						<span class="text-sm">{{ formatOrgCell(scope.row) }}</span>
+					</template>
+				</el-table-column>
+				<el-table-column :label="$t('customUser.codeColumn')" width="100" show-overflow-tooltip>
+					<template #default="scope">
+						{{ formatCodeCell(scope.row) }}
+					</template>
+				</el-table-column>
+				<el-table-column :label="$t('sysuser.createTime')" prop="createTime" show-overflow-tooltip width="158" />
+				<el-table-column :label="$t('common.action')" width="160" fixed="right">
+					<template #default="scope">
+						<el-button v-auth="'custom_user_edit'" icon="edit-pen" text type="primary" @click="userDialogRef.openDialog(scope.row.userId)">
+							{{ $t('common.editBtn') }}
+						</el-button>
+						<el-button v-auth="'custom_user_edit'" icon="UserFilled" text type="primary" @click="openAssignRoleDialog(scope.row)">
+							{{ $t('customUser.assignRoles') }}
+						</el-button>
+						<el-tooltip :content="$t('sysuser.deleteDisabledTip')" :disabled="scope.row.loginAccount !== 'admin'" placement="top">
+							<span style="margin-left: 4px">
+								<el-button
+									icon="delete"
+									v-auth="'custom_user_del'"
+									:disabled="scope.row.loginAccount === 'admin'"
+									text
+									type="primary"
+									@click="handleDelete([scope.row.userId])"
+								>
+									{{ $t('common.delBtn') }}
+								</el-button>
+							</span>
+						</el-tooltip>
+					</template>
+				</el-table-column>
+				<el-table-column :label="$t('customUser.statusSwitch')" width="72" fixed="right">
+					<template #default="scope">
+						<el-switch
+							v-if="scope.row.status === 0 || scope.row.status === 1"
+							v-model="scope.row.status"
+							:active-value="1"
+							:inactive-value="0"
+							:disabled="scope.row.loginAccount === 'admin'"
+							@change="() => changeStatus(scope.row)"
+						/>
+						<span v-else>—</span>
+					</template>
+				</el-table-column>
+			</el-table>
+			<pagination v-bind="state.pagination" @current-change="currentChangeHandle" @size-change="sizeChangeHandle" />
+		</div>
+
+		<user-form ref="userDialogRef" @refresh="getDataList(false)" />
+		<el-dialog v-model="roleDialog.visible" :title="$t('customUser.assignRolesTitle')" width="520px" :close-on-click-modal="false" destroy-on-close>
+			<el-form label-width="90px">
+				<el-form-item :label="$t('customUser.realName')">
+					<el-input :model-value="roleDialog.userName" disabled />
+				</el-form-item>
+				<el-form-item :label="$t('sysuser.role')">
+					<el-select
+						v-model="roleDialog.selectedRoleIds"
+						multiple
+						filterable
+						clearable
+						collapse-tags
+						collapse-tags-tooltip
+						class="w100"
+						:placeholder="$t('customUser.assignRolesPlaceholder')"
+						:loading="roleDialog.loading"
+					>
+						<el-option
+							v-for="item in roleDialog.roleOptions"
+							:key="item.value"
+							:label="item.label"
+							:value="item.value"
+						/>
+					</el-select>
+					<div v-if="!roleDialog.loading && roleDialog.roleOptions.length === 0" class="text-info mt6">
+						{{ $t('customUser.assignRolesEmpty') }}
+					</div>
+				</el-form-item>
+			</el-form>
+			<template #footer>
+				<span class="dialog-footer">
+					<el-button @click="roleDialog.visible = false">{{ $t('common.cancelButtonText') }}</el-button>
+					<el-button type="primary" :loading="roleDialog.saving" @click="submitAssignRoles">
+						{{ $t('common.confirmButtonText') }}
+					</el-button>
+				</span>
+			</template>
+		</el-dialog>
+	</div>
+</template>
+
+<script lang="ts" name="systemUser" setup>
+import { assignCustomUserRoles, customUserPage, delCustomUser, getCustomUserProfile, getCustomUserRoleIds, patchCustomUserStatus } from '/@/api/admin/customUser';
+import { list as listRole } from '/@/api/admin/role';
+import { schoolOrgTree, schoolOrgGradeList } from '/@/api/admin/schoolOrgManage';
+import { BasicTableProps, useTable } from '/@/hooks/table';
+import { useMessage, useMessageBox } from '/@/hooks/message';
+import { useDict } from '/@/hooks/dict';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { Session } from '/@/utils/storage';
+import { useUserInfo } from '/@/stores/userInfo';
+const UserForm = defineAsyncComponent(() => import('./form.vue'));
+
+const { t } = useI18n();
+const route = useRoute();
+const { custom_user_type, custom_user_status, gender } = useDict('custom_user_type', 'custom_user_status', 'gender');
+
+/** 子路由 /admin/user/student|teacher|admin 时锁定查询的用户类型 */
+function routePathToUserScope(path: string): '' | 'student' | 'teacher' | 'admin' {
+	const p = String(path || '').split('?')[0].toLowerCase();
+	if (p.endsWith('/admin/user/student')) return 'student';
+	if (p.endsWith('/admin/user/teacher')) return 'teacher';
+	if (p.endsWith('/admin/user/admin')) return 'admin';
+	return '';
+}
+
+const routeScopedUserType = computed(() => routePathToUserScope(route.path));
+
+const userDialogRef = ref();
+const queryRef = ref();
+const showSearch = ref(true);
+const selectObjs = ref([]) as any;
+const multiple = ref(true);
+const roleDialog = reactive({
+	visible: false,
+	loading: false,
+	saving: false,
+	userId: '' as string | number | '',
+	userName: '',
+	selectedRoleIds: [] as string[],
+	roleOptions: [] as { label: string; value: string }[],
+});
+
+const orgMaps = reactive({
+	college: {} as Record<string, string>,
+	major: {} as Record<string, string>,
+	grade: {} as Record<string, string>,
+	clazz: {} as Record<string, string>,
+});
+const treeIndex = reactive({
+	colleges: [] as { value: number; label: string }[],
+	majors: [] as { value: number; label: string }[],
+	classes: [] as { value: number; label: string }[],
+	majorsByCollege: {} as Record<string, { value: number; label: string }[]>,
+	classesByMajor: {} as Record<string, { value: number; label: string }[]>,
+});
+
+const qCollegeOptions = ref<{ label: string; value: number }[]>([]);
+const qMajorOptions = ref<{ label: string; value: number }[]>([]);
+const qClassOptions = ref<{ label: string; value: number }[]>([]);
+const qCollegeLoading = ref(false);
+const qMajorLoading = ref(false);
+const qClassLoading = ref(false);
+const dataScope = reactive({
+	ready: false,
+	loading: false,
+	enabled: false,
+	classId: undefined as number | undefined,
+	majorId: undefined as number | undefined,
+	collegeId: undefined as number | undefined,
+	/** 专业负责人教师：仅有学院维度时，列表只显示本院学生，不含其他教师 */
+	collegeStudentsOnly: false,
+});
+
+/** 角色为专业负责人（编码/名称多种后端习惯） */
+function isMajorPrincipalRoleCodes(roles: string[]): boolean {
+	return roles.some((raw) => {
+		const s = String(raw || '').trim();
+		if (!s) return false;
+		if (s.includes('专业负责人')) return true;
+		const u = s.toUpperCase();
+		if (u.includes('MAJOR_HEAD') || u.includes('MAJOR_PRINCIPAL') || u.includes('MAJOR_LEADER') || u.includes('MAJOR_DIRECTOR')) return true;
+		if (u.includes('ZYFZR')) return true;
+		if (u.startsWith('ORG_') && u.includes('MAJOR')) return true;
+		return false;
+	});
+}
+
+const containsIgnoreCase = (src: string, q: string) => src.toLowerCase().includes(q.toLowerCase());
+
+const remoteQueryCollege = async (query: string) => {
+	qCollegeLoading.value = true;
+	try {
+		await ensureOrgTreeLoaded();
+		const q = String(query || '').trim();
+		qCollegeOptions.value = q ? treeIndex.colleges.filter((o) => containsIgnoreCase(o.label, q)).slice(0, 200) : treeIndex.colleges.slice(0, 200);
+	} catch {
+		qCollegeOptions.value = [];
+	} finally {
+		qCollegeLoading.value = false;
+	}
+};
+
+const remoteQueryMajor = async (query: string) => {
+	qMajorLoading.value = true;
+	try {
+		await ensureOrgTreeLoaded();
+		const cid = state.queryForm.studentCollegeId;
+		if (cid == null || cid === undefined || cid === '') {
+			qMajorOptions.value = [];
+			return;
+		}
+		const base = treeIndex.majorsByCollege[String(cid)] || [];
+		const q = String(query || '').trim();
+		qMajorOptions.value = q ? base.filter((o) => containsIgnoreCase(o.label, q)).slice(0, 200) : base.slice(0, 200);
+	} catch {
+		qMajorOptions.value = [];
+	} finally {
+		qMajorLoading.value = false;
+	}
+};
+
+const remoteQueryClass = async (query: string) => {
+	qClassLoading.value = true;
+	try {
+		await ensureOrgTreeLoaded();
+		const mid = state.queryForm.studentMajorId;
+		if (mid == null || mid === undefined || mid === '') {
+			qClassOptions.value = [];
+			return;
+		}
+		const base = treeIndex.classesByMajor[String(mid)] || [];
+		const q = String(query || '').trim();
+		qClassOptions.value = q ? base.filter((o) => containsIgnoreCase(o.label, q)).slice(0, 200) : base.slice(0, 200);
+	} catch {
+		qClassOptions.value = [];
+	} finally {
+		qClassLoading.value = false;
+	}
+};
+
+const onQueryCollegeChange = () => {
+	state.queryForm.studentMajorId = undefined;
+	state.queryForm.studentClassId = undefined;
+	qMajorOptions.value = [];
+	qClassOptions.value = [];
+};
+
+const onQueryMajorChange = () => {
+	state.queryForm.studentClassId = undefined;
+	qClassOptions.value = [];
+};
+
+const rowStudentCollegeId = (r: any) => r.studentCollegeId ?? r.collegeId;
+const rowMajorId = (r: any) => r.majorId ?? r.studentMajorId;
+const rowGradeId = (r: any) => r.gradeId ?? r.studentGradeId;
+const rowClassId = (r: any) => r.classId ?? r.studentClassId;
+const toNum = (v: any): number | undefined => {
+	if (v == null || v === '') return undefined;
+	const n = Number(v);
+	return Number.isFinite(n) ? n : undefined;
+};
+
+async function ensureDataScopeLoaded() {
+	if (dataScope.ready || dataScope.loading) return;
+	dataScope.loading = true;
+	try {
+		dataScope.collegeStudentsOnly = false;
+		const store = useUserInfo();
+		const user: any = store.userInfos?.user || {};
+		const userType = String(user?.userType ?? user?.type ?? '').toLowerCase();
+		const roles = (store.userInfos?.roles || []).map((r: any) => {
+			if (typeof r === 'string') return r;
+			return r?.roleCode || r?.code || r?.name || '';
+		});
+		const isAdmin =
+			userType === 'admin' ||
+			userType === 'administrator' ||
+			roles.some((c: string) => {
+				const cc = String(c || '').toUpperCase();
+				return cc.includes('ROLE_ADMIN') || cc === 'ADMIN' || cc === 'SUPER_ADMIN';
+			});
+		if (isAdmin) {
+			dataScope.enabled = false;
+			return;
+		}
+
+		const uid = Session.get('userId') ?? user?.userId ?? user?.id;
+		if (uid == null || uid === '') {
+			dataScope.enabled = false;
+			return;
+		}
+		const res: any = await getCustomUserProfile(uid);
+		const d = res?.data || {};
+		const s = d?.studentInfo || {};
+		const t = d?.teacherInfo || {};
+		const b = d?.base || d || {};
+
+		// 可见范围优先级：班级 > 专业 > 学院
+		dataScope.classId = toNum(s.classId ?? b.classId ?? b.studentClassId);
+		dataScope.majorId = toNum(s.majorId ?? b.majorId ?? b.studentMajorId ?? t.majorId ?? t.scopeMajorId);
+		dataScope.collegeId = toNum(
+			t.teacherCollegeId ?? t.collegeId ?? s.collegeId ?? b.teacherCollegeId ?? b.collegeId ?? b.studentCollegeId
+		);
+		dataScope.enabled = dataScope.classId != null || dataScope.majorId != null || dataScope.collegeId != null;
+		const activeCollegeOnly =
+			dataScope.collegeId != null && dataScope.majorId == null && dataScope.classId == null;
+		dataScope.collegeStudentsOnly =
+			userType === 'teacher' && isMajorPrincipalRoleCodes(roles) && activeCollegeOnly;
+	} catch {
+		dataScope.enabled = false;
+		dataScope.collegeStudentsOnly = false;
+	} finally {
+		dataScope.ready = true;
+		dataScope.loading = false;
+	}
+}
+
+function applyDataScopeFilter(rows: any[]) {
+	if (!dataScope.enabled) return rows;
+	const classScope = dataScope.classId;
+	const majorScope = dataScope.majorId;
+	const collegeScope = dataScope.collegeId;
+	return rows.filter((r: any) => {
+		const rowUserType = String(r?.userType ?? '').toLowerCase();
+		const rowClass = toNum(rowClassId(r));
+		const rowMajor = toNum(rowMajorId(r));
+		const rowCollege = toNum(rowStudentCollegeId(r) ?? r.teacherCollegeId ?? r.collegeId);
+		if (classScope != null) return rowClass === classScope;
+		if (majorScope != null) {
+			// 专业负责人：仅查看本专业学生，教师不在其管理范围内
+			if (rowUserType === 'teacher') return false;
+			return rowMajor === majorScope;
+		}
+		if (collegeScope != null) {
+			if (dataScope.collegeStudentsOnly) {
+				if (rowUserType !== 'student') return false;
+				const studentCollege = toNum(rowStudentCollegeId(r));
+				return studentCollege === collegeScope;
+			}
+			return rowCollege === collegeScope;
+		}
+		return true;
+	});
+}
+
+async function ensureOrgTreeLoaded() {
+	if (Object.keys(orgMaps.college).length || Object.keys(orgMaps.major).length || Object.keys(orgMaps.clazz).length) return;
+	try {
+		const res = await schoolOrgTree({});
+		const nodes = Array.isArray(res?.data) ? res.data : [];
+		treeIndex.colleges = [];
+		treeIndex.majors = [];
+		treeIndex.classes = [];
+		treeIndex.majorsByCollege = {};
+		treeIndex.classesByMajor = {};
+		const walk = (arr: any[]) => {
+			for (const n of arr || []) {
+				const id = n?.refId ?? n?.id;
+				const name = String(n?.name ?? '');
+				if (id != null && name) {
+					const k = String(id);
+					if (n?.type === 'college') {
+						orgMaps.college[k] = name;
+						treeIndex.colleges.push({ value: Number(id), label: name });
+					} else if (n?.type === 'major') {
+						orgMaps.major[k] = name;
+						treeIndex.majors.push({ value: Number(id), label: name });
+					} else if (n?.type === 'grade') {
+						orgMaps.grade[k] = name;
+					} else if (n?.type === 'class') {
+						orgMaps.clazz[k] = name;
+						treeIndex.classes.push({ value: Number(id), label: name });
+					}
+				}
+				if (n?.children?.length) walk(n.children);
+			}
+		};
+		walk(nodes);
+		const walkByCollege = (arr: any[]) => {
+			for (const c of arr || []) {
+				if (c?.type !== 'college') continue;
+				const cid = String(c?.refId ?? c?.id);
+				const majors: { value: number; label: string }[] = [];
+				for (const m of c.children || []) {
+					if (m?.type !== 'major') continue;
+					const mid = Number(m?.refId ?? m?.id);
+					const mLabel = String(m?.name ?? mid);
+					if (Number.isFinite(mid)) {
+						majors.push({ value: mid, label: mLabel });
+					}
+					const clazz: { value: number; label: string }[] = [];
+					for (const g of m.children || []) {
+						if (g?.type !== 'grade') continue;
+						for (const cl of g.children || []) {
+							if (cl?.type !== 'class') continue;
+							const classId = Number(cl?.refId ?? cl?.id);
+							const classLabel = String(cl?.name ?? classId);
+							if (Number.isFinite(classId)) {
+								clazz.push({ value: classId, label: classLabel });
+							}
+						}
+					}
+					treeIndex.classesByMajor[String(mid)] = clazz;
+				}
+				treeIndex.majorsByCollege[cid] = majors;
+			}
+		};
+		walkByCollege(nodes);
+	} catch {
+		// tree 不可用时保留数字 ID 展示
+	}
+}
+
+async function mergeOrgLabels(records: any[]) {
+	if (!records.length) return;
+	await ensureOrgTreeLoaded();
+	const needGrade = new Set<string>();
+	for (const r of records) {
+		const gid = rowGradeId(r);
+		if (gid != null && gid !== '' && !orgMaps.grade[String(gid)]) {
+			needGrade.add(String(gid));
+		}
+	}
+	if (!needGrade.size) return;
+	try {
+		const res = await schoolOrgGradeList();
+		const rows = Array.isArray(res?.data) ? res.data : [];
+		for (const g of rows) {
+			const id = g?.id ?? g?.gradeId;
+			if (id == null || id === '') continue;
+			const name = String(g?.gradeName ?? g?.name ?? id);
+			orgMaps.grade[String(id)] = name;
+		}
+	} catch {
+		// ignore
+	}
+}
+
+const pageListWithOrg = async (params: any) => {
+	await ensureDataScopeLoaded();
+	const p = { ...params };
+	const rawCurrent = Number(p.current ?? 1);
+	const rawSize = Number(p.size ?? 10);
+	const selectedCollege = p.studentCollegeId;
+	const selectedMajor = p.studentMajorId;
+	const selectedClass = p.studentClassId;
+	const extraFilters = {
+		gender: p.gender,
+		nickname: p.nickname,
+		status: p.status,
+		workCode: p.workCode,
+	};
+	if (p.workCode) {
+		p.code = String(p.workCode).trim();
+	}
+	delete p.workCode;
+	if (p.accountOrPhone) {
+		const keyword = String(p.accountOrPhone).trim();
+		// 纯数字且长度>=3时按手机号模糊查，否则按登录账号查
+		if (/^\d{3,}$/.test(keyword)) {
+			p.phone = keyword;
+		} else {
+			p.loginAccount = keyword;
+		}
+	}
+	delete p.accountOrPhone;
+	// 学院/专业/班级使用前端统一筛选（学院同时匹配学生与教师）
+	delete p.studentCollegeId;
+	delete p.studentMajorId;
+	delete p.studentClassId;
+	delete p.collegeId;
+	delete p.majorId;
+	delete p.classId;
+
+	const needOrgFilter =
+		(selectedCollege != null && selectedCollege !== '') ||
+		(selectedMajor != null && selectedMajor !== '') ||
+		(selectedClass != null && selectedClass !== '');
+	const needFrontFilter = needOrgFilter || dataScope.enabled;
+
+	let res: any;
+	if (needFrontFilter) {
+		res = await customUserPage({ ...p, current: 1, size: 1000 });
+		let allRecords = Array.isArray(res?.data?.records) ? res.data.records : [];
+		allRecords = applyExtraQueryFilters(allRecords, extraFilters);
+		allRecords = applyDataScopeFilter(allRecords);
+		const filtered = allRecords.filter((r: any) => {
+			const passCollege =
+				selectedCollege == null || selectedCollege === '' ?
+					true
+				:	String(rowStudentCollegeId(r) ?? '') === String(selectedCollege) || String(r.teacherCollegeId ?? '') === String(selectedCollege);
+			const passMajor = selectedMajor == null || selectedMajor === '' ? true : String(rowMajorId(r) ?? '') === String(selectedMajor);
+			const passClass = selectedClass == null || selectedClass === '' ? true : String(rowClassId(r) ?? '') === String(selectedClass);
+			return passCollege && passMajor && passClass;
+		});
+		const start = (rawCurrent - 1) * rawSize;
+		const end = start + rawSize;
+		res = {
+			...res,
+			data: {
+				...(res?.data || {}),
+				current: rawCurrent,
+				size: rawSize,
+				total: filtered.length,
+				records: filtered.slice(start, end),
+			},
+		};
+	} else {
+		res = await customUserPage(p);
+	}
+	const records = res?.data?.records ?? [];
+	await mergeOrgLabels(records);
+	return res;
+};
+
+const formatOrgCell = (r: any) => {
+	if (!r) return '—';
+	if (r.userType === 'student') {
+		const parts: string[] = [];
+		const sc = rowStudentCollegeId(r);
+		const sm = rowMajorId(r);
+		const sg = rowGradeId(r);
+		const scl = rowClassId(r);
+		if (sc != null && sc !== '') {
+			const k = String(sc);
+			parts.push(orgMaps.college[k] ?? k);
+		}
+		if (sm != null && sm !== '') {
+			const k = String(sm);
+			parts.push(orgMaps.major[k] ?? k);
+		}
+		if (sg != null && sg !== '') {
+			const k = String(sg);
+			parts.push(orgMaps.grade[k] ?? k);
+		}
+		if (scl != null && scl !== '') {
+			const k = String(scl);
+			parts.push(orgMaps.clazz[k] ?? k);
+		}
+		return parts.length ? parts.join(' ') : '—';
+	}
+	if (r.userType === 'teacher') {
+		if (r.teacherCollegeId != null && r.teacherCollegeId !== '') {
+			const k = String(r.teacherCollegeId);
+			return orgMaps.college[k] ?? k;
+		}
+		return '—';
+	}
+	return '—';
+};
+
+const formatCodeCell = (r: any) => {
+	if (!r) return '—';
+	if (r.userType === 'student') return r.studentCode || '—';
+	if (r.userType === 'teacher') return r.teacherCode || '—';
+	if (r.userType === 'admin') return r.teacherCode || r.studentCode || '—';
+	return '—';
+};
+
+/** 学院/专业/班级走前端筛选时，性别/昵称/学工号/状态在后端可能未生效，这里再滤一层 */
+const applyExtraQueryFilters = (
+	rows: any[],
+	filters: { gender?: any; nickname?: string; status?: any; workCode?: string }
+) => {
+	let list = rows;
+	const g = filters.gender;
+	if (g !== '' && g != null && g !== undefined) {
+		list = list.filter((r) => String(r.gender ?? '') === String(g));
+	}
+	const nick = String(filters.nickname || '').trim();
+	if (nick) {
+		list = list.filter((r) => String(r.nickname || '').includes(nick));
+	}
+	const st = filters.status;
+	if (st !== '' && st != null && st !== undefined) {
+		list = list.filter((r) => String(r.status ?? '') === String(st));
+	}
+	const wc = String(filters.workCode || '').trim();
+	if (wc) {
+		const q = wc.toLowerCase();
+		list = list.filter((r) => {
+			const sc = String(r.studentCode || '').toLowerCase();
+			const tc = String(r.teacherCode || '').toLowerCase();
+			return sc.includes(q) || tc.includes(q);
+		});
+	}
+	return list;
+};
+
+const state: BasicTableProps = reactive<BasicTableProps>({
+	queryForm: {
+		userType: '',
+		accountOrPhone: '',
+		realName: '',
+		gender: '' as string | number | '',
+		nickname: '',
+		workCode: '',
+		status: undefined as number | undefined,
+		studentCollegeId: undefined as number | undefined,
+		studentMajorId: undefined as number | undefined,
+		studentGradeId: undefined as number | undefined,
+		studentClassId: undefined as number | undefined,
+		teacherCollegeId: undefined as number | undefined,
+	},
+	pageList: pageListWithOrg,
+});
+
+const { getDataList, currentChangeHandle, sizeChangeHandle, tableStyle } = useTable(state);
+
+watch(
+	() => route.path,
+	() => {
+		const sc = routeScopedUserType.value;
+		if (sc) state.queryForm.userType = sc;
+		else state.queryForm.userType = '';
+		getDataList();
+	},
+	{ immediate: true },
+);
+
+const resetQuery = () => {
+	queryRef.value?.resetFields();
+	state.queryForm.gender = '';
+	state.queryForm.nickname = '';
+	state.queryForm.workCode = '';
+	state.queryForm.status = undefined;
+	state.queryForm.studentCollegeId = undefined;
+	state.queryForm.studentMajorId = undefined;
+	state.queryForm.studentGradeId = undefined;
+	state.queryForm.studentClassId = undefined;
+	state.queryForm.teacherCollegeId = undefined;
+	state.queryForm.accountOrPhone = '';
+	const sc = routeScopedUserType.value;
+	state.queryForm.userType = sc || '';
+	qCollegeOptions.value = [];
+	qMajorOptions.value = [];
+	qClassOptions.value = [];
+	getDataList();
+};
+
+const handleSelectable = (row: any) => {
+	return row.loginAccount !== 'admin';
+};
+
+const handleSelectionChange = (objs: { userId: string }[]) => {
+	selectObjs.value = objs.map(({ userId }) => userId);
+	multiple.value = !objs.length;
+};
+
+const handleDelete = async (ids: (string | number)[]) => {
+	try {
+		await useMessageBox().confirm(t('common.delConfirmText'));
+	} catch {
+		return;
+	}
+	try {
+		await delCustomUser(ids);
+		getDataList();
+		useMessage().success(t('common.delSuccessText'));
+	} catch (err: any) {
+		useMessage().error(err.msg);
+	}
+};
+
+const openAssignRoleDialog = async (row: any) => {
+	roleDialog.visible = true;
+	roleDialog.loading = true;
+	roleDialog.userId = row.userId;
+	roleDialog.userName = row.realName || row.nickname || row.loginAccount || String(row.userId);
+	roleDialog.selectedRoleIds = [];
+	try {
+		const [rolesRes, assignedRes]: any = await Promise.all([listRole(), getCustomUserRoleIds(row.userId)]);
+		const roleRows = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
+		roleDialog.roleOptions = roleRows
+			.map((r: any) => {
+				const id = String(r.roleId ?? r.id ?? '').trim();
+				if (!id) return null;
+				const roleName = String(r.roleName ?? r.name ?? id);
+				const roleCode = String(r.roleCode ?? r.code ?? '');
+				return { value: id, label: roleCode ? `${roleName} (${roleCode})` : roleName };
+			})
+			.filter(Boolean) as { label: string; value: string }[];
+		const ids = Array.isArray(assignedRes?.data) ? assignedRes.data : [];
+		roleDialog.selectedRoleIds = ids
+			.map((v: any) => String(v ?? '').trim())
+			.filter((v: string) => !!v);
+	} catch (err: any) {
+		useMessage().error(err?.msg || '加载角色失败');
+		roleDialog.visible = false;
+	} finally {
+		roleDialog.loading = false;
+	}
+};
+
+const submitAssignRoles = async () => {
+	if (!roleDialog.userId) return;
+	roleDialog.saving = true;
+	try {
+		await assignCustomUserRoles({
+			userId: roleDialog.userId,
+			roleIds: roleDialog.selectedRoleIds,
+		});
+		useMessage().success(t('common.optSuccessText'));
+		roleDialog.visible = false;
+	} catch (err: any) {
+		useMessage().error(err?.msg || '保存失败');
+	} finally {
+		roleDialog.saving = false;
+	}
+};
+
+const changeStatus = async (row: any) => {
+	try {
+		await patchCustomUserStatus({ userId: row.userId, status: row.status });
+		useMessage().success(t('common.optSuccessText'));
+	} catch (err: any) {
+		useMessage().error(err.msg);
+		getDataList(false);
+	}
+};
+
+</script>
+
+<style scoped>
+.query-line-break {
+	width: 100%;
+	height: 0;
+}
+</style>
