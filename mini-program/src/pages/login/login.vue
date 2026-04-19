@@ -1,0 +1,187 @@
+<template>
+  <view class="login-wrapper">
+    <view class="header-wave">
+      <view class="wave-content">
+        <view class="logo-box">
+          <image class="logo-img" src="/static/logo.png" mode="aspectFit"></image>
+        </view>
+        <view class="welcome-box">
+          <text class="greet">您好，</text>
+          <text class="sub-greet">欢迎使用情绪管理系统</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="form-section">
+      <view class="input-pill">
+        <image class="field-icon" src="https://img.icons8.com/ios/50/737373/phone.png"></image>
+        <input class="uni-input" type="number" placeholder="请输入手机号" placeholder-class="ph-style" />
+      </view>
+
+      <view class="input-pill">
+        <image class="field-icon" src="https://img.icons8.com/ios/50/737373/lock--v1.png"></image>
+        <input class="uni-input" type="password" placeholder="请输入密码" placeholder-class="ph-style" />
+      </view>
+
+      <view class="action-bar">
+        <text class="forgot-text" @click="goToForgetPwd">忘记密码？</text>
+      </view>
+
+      <button class="login-btn">登 录</button>
+    </view>
+
+    <view class="bottom-circles">
+      <view class="c-1"></view>
+      <view class="c-2"></view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+const goToForgetPwd = () => {
+  uni.navigateTo({ url: '/pages/login/forget-password' });
+};
+</script>
+
+<style scoped>
+.login-wrapper {
+  min-height: 100vh;
+  background-color: #ffffff;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 顶部波浪还原：利用超大圆角矩形和位移 */
+.header-wave {
+  height: 480rpx;
+  background-color: #E0F7F1;
+  position: relative;
+  border-bottom-left-radius: 80% 120rpx;
+  border-bottom-right-radius: 80% 120rpx;
+  padding: 120rpx 60rpx 0;
+  z-index: 1;
+}
+
+.wave-content {
+  display: flex;
+  align-items: center;
+}
+
+/* 修正后的 Logo 尺寸 */
+.logo-box {
+  width: 100rpx;
+  height: 100rpx;
+  background-color: #ffffff;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 30rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.05);
+  flex-shrink: 0; /* 防止被挤压 */
+}
+
+.logo-img {
+  width: 70rpx;
+  height: 70rpx;
+}
+
+.greet {
+  font-size: 40rpx;
+  font-weight: bold;
+  color: #333;
+  display: block;
+}
+
+.sub-greet {
+  font-size: 30rpx;
+  color: #666;
+}
+
+/* 输入框排版还原 */
+.form-section {
+  padding: 100rpx 80rpx 0;
+  position: relative;
+  z-index: 2;
+}
+
+.input-pill {
+  background-color: #F0F9F7;
+  height: 110rpx;
+  border-radius: 55rpx;
+  margin-bottom: 40rpx;
+  display: flex;
+  align-items: center;
+  padding: 0 45rpx;
+}
+
+.field-icon {
+  width: 40rpx;
+  height: 40rpx;
+  margin-right: 20rpx;
+  opacity: 0.6;
+}
+
+.uni-input {
+  flex: 1;
+  font-size: 30rpx;
+}
+
+.ph-style {
+  color: #B2B2B2;
+}
+
+.action-bar {
+  text-align: right;
+  margin-bottom: 80rpx;
+  padding-right: 10rpx;
+}
+
+.forgot-text {
+  font-size: 26rpx;
+  color: #5D78FF;
+}
+
+.login-btn {
+  background-color: #48F295;
+  color: #ffffff;
+  height: 100rpx;
+  line-height: 100rpx;
+  border-radius: 50rpx;
+  font-size: 34rpx;
+  font-weight: bold;
+  border: none;
+}
+
+/* 底部装饰 */
+.bottom-circles {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 250rpx;
+  pointer-events: none;
+}
+
+.c-1 {
+  position: absolute;
+  width: 600rpx;
+  height: 400rpx;
+  background-color: #E0F7F1;
+  border-radius: 50%;
+  bottom: -150rpx;
+  left: -100rpx;
+  opacity: 0.7;
+}
+
+.c-2 {
+  position: absolute;
+  width: 500rpx;
+  height: 350rpx;
+  background-color: #48F295;
+  border-radius: 50%;
+  bottom: -200rpx;
+  right: -80rpx;
+  opacity: 0.5;
+}
+</style>
