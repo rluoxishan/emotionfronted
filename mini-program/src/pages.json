@@ -1,6 +1,59 @@
 {
   "pages": [
     {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom" 
+      }
+    },
+    {
+      "path": "pages/login/forget-password",
+      "style": {
+        "navigationBarTitleText": "忘记密码",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "个人信息",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/detail",
+      "style": {
+        "navigationBarTitleText": "个人详细信息"
+      }
+    },
+    {
+      "path": "pages/profile/edit-nickname",
+      "style": {
+        "navigationBarTitleText": "更改昵称"
+      }
+    },
+    {
+      "path": "pages/profile/edit-email",
+      "style": {
+        "navigationBarTitleText": "更改邮箱"
+      }
+    },
+    {
+      "path": "pages/profile/edit-avatar",
+      "style": {
+        "navigationBarTitleText": "更改头像"
+      }
+    },
+    {
+      "path": "pages/profile/edit-password",
+      "style": {
+        "navigationBarTitleText": "更改密码"
+      }
+    },
+    {
       "path": "pages/index/index",
       "style": {
         "navigationBarTitleText": "首页"
@@ -9,8 +62,8 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "uni-app",
-    "navigationBarBackgroundColor": "#F8F8F8",
-    "backgroundColor": "#F8F8F8"
+    "navigationBarTitleText": "情绪管理系统",
+    "navigationBarBackgroundColor": "#EDEDED",
+    "backgroundColor": "#EDEDED"
   }
 }
