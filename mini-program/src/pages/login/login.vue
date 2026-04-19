@@ -52,13 +52,14 @@ const goToForgetPwd = () => {
 }
 
 /* 顶部波浪还原：利用超大圆角矩形和位移 */
+/* 找到 .header-wave 类进行以下调整 */
 .header-wave {
-  height: 480rpx;
+  height: 320rpx;           /* 维持较矮的高度 */
   background-color: #E0F7F1;
   position: relative;
-  border-bottom-left-radius: 80% 120rpx;
-  border-bottom-right-radius: 80% 120rpx;
-  padding: 120rpx 60rpx 0;
+  border-bottom-left-radius: 80% 80rpx;
+  border-bottom-right-radius: 80% 80rpx;
+  padding: 200rpx 60rpx 0;  /* 锁定 Logo 和文字位置 */
   z-index: 1;
 }
 
@@ -100,7 +101,9 @@ const goToForgetPwd = () => {
 
 /* 输入框排版还原 */
 .form-section {
-  padding: 100rpx 80rpx 0;
+  /* 将之前的负 margin 改为正 margin，让它降下来 */
+  margin-top: 40rpx;        
+  padding: 0 80rpx;
   position: relative;
   z-index: 2;
 }
