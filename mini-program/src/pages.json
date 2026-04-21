@@ -16,6 +16,14 @@
       }
     },
     {
+      "path": "pages/index/capture",
+      "style": {
+        "navigationBarTitleText": "拍照上传",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/profile/profile",
       "style": {
         "navigationBarTitleText": "个人信息",
