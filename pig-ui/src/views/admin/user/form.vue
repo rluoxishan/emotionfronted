@@ -12,6 +12,17 @@
 							</el-radio-group>
 						</el-form-item>
 					</el-col>
+					<!-- 头像预览与修改（不改变其他表单字段，仅提供本地预览并设置 avatarUrl） -->
+					<el-col :span="24" class="mb16">
+						<div style="display:flex;align-items:center;gap:12px">
+							<el-image v-if="dataForm.avatarUrl || dataForm.faceUrl" :src="dataForm.avatarUrl || dataForm.faceUrl" fit="cover" class="form-avatar" style="width:84px;height:84px;border-radius:6px" />
+							<div>
+								<el-button size="small" @click="triggerAvatarInput">修改头像</el-button>
+								<div class="mt6 text-muted">（选择本地图片仅用于预览，保存后需后端上传）</div>
+							</div>
+							<input ref="avatarInput" type="file" accept="image/*" style="display:none" @change="onAvatarSelected" />
+						</div>
+					</el-col>
 					<el-col v-if="dataForm.id" :span="12" class="mb16">
 						<el-form-item :label="$t('customUser.loginAccount')">
 							<el-input v-model="dataForm.loginAccount" disabled />
@@ -310,6 +321,23 @@ const { gender, custom_user_status, custom_user_type, teacher_title } = useDict(
 const dataFormRef = ref();
 const visible = ref(false);
 const loading = ref(false);
+// 头像文件输入与处理（用于本地预览）
+const avatarInput = ref<HTMLInputElement | null>(null);
+const triggerAvatarInput = () => {
+	try {
+		avatarInput.value && avatarInput.value.click();
+	} catch {}
+};
+const onAvatarSelected = (e: Event) => {
+	const f = (e.target as HTMLInputElement).files?.[0];
+	if (!f) return;
+	const reader = new FileReader();
+	reader.onload = () => {
+		// 将 preview data URL 放入 avatarUrl 字段做预览，实际保存时后端上传逻辑可再补充
+		(dataForm as any).avatarUrl = String(reader.result || '');
+	};
+	reader.readAsDataURL(f);
+};
 
 const collegeOptions = ref<{ label: string; value: number }[]>([]);
 const majorOptions = ref<{ label: string; value: number }[]>([]);
@@ -866,3 +894,9 @@ defineExpose({
 	openDialog,
 });
 </script>
+
+<style scoped>
+ .form-avatar { width:84px; height:84px; border-radius:6px; background:#f5f5f5 }
+ .mt6 { margin-top:6px }
+ .text-muted { color:#8b8b8b; font-size:12px }
+</style>

@@ -1,41 +1,64 @@
 <template>
 	<div class="layout-padding">
 		<div class="layout-padding-auto layout-padding-view">
-			<el-row v-show="showSearch">
-				<el-form ref="queryRef" :inline="true" :model="state.queryForm" @keyup.enter="getDataList">
-					<el-form-item :label="$t('customUser.userType')" prop="userType">
+			<!-- 搜索区域卡片 -->
+			<div v-show="showSearch" class="search-block">
+				<el-form ref="queryRef" :inline="true" :model="state.queryForm" @keyup.enter="getDataList" class="search-form">
+					<el-form-item v-if="!routeScopedUserType" :label="$t('customUser.userType')" prop="userType">
 						<el-select
 							v-model="state.queryForm.userType"
 							clearable
 							class="w100"
 							:placeholder="$t('customUser.userTypeTip')"
-							:disabled="!!routeScopedUserType"
 						>
 							<el-option v-for="item in custom_user_type" :key="item.value" :label="item.label" :value="item.value" />
 						</el-select>
 					</el-form-item>
+					
 					<el-form-item :label="$t('customUser.accountOrPhone')" prop="accountOrPhone">
-						<el-input v-model="state.queryForm.accountOrPhone" :placeholder="$t('customUser.accountOrPhoneTip')" clearable class="w150" />
+						<!-- 增加输入框宽度以容纳 13 位账号 -->
+						<el-input v-model="state.queryForm.accountOrPhone" :placeholder="$t('customUser.accountOrPhoneTip')" clearable class="w240" />
 					</el-form-item>
-					<el-form-item :label="$t('customUser.realName')" prop="realName">
-						<el-input v-model="state.queryForm.realName" :placeholder="$t('customUser.realNameTip')" clearable class="w120" />
-					</el-form-item>
-					<el-form-item :label="$t('customUser.gender')" prop="gender">
-						<el-select v-model="state.queryForm.gender" clearable class="w100" :placeholder="$t('customUser.queryAll')">
-							<el-option v-for="item in gender" :key="item.value" :label="item.label" :value="item.value" />
-						</el-select>
-					</el-form-item>
-					<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
-						<el-input v-model="state.queryForm.nickname" :placeholder="$t('customUser.queryNicknameTip')" clearable class="w120" />
-					</el-form-item>
+<!-- 学工号与性别对调：先显示学工号，再昵称，再性别 -->
 					<el-form-item :label="$t('customUser.workCode')" prop="workCode">
-						<el-input v-model="state.queryForm.workCode" :placeholder="$t('customUser.queryWorkCodeTip')" clearable class="w120" />
+						<el-input v-model="state.queryForm.workCode" :placeholder="$t('customUser.queryWorkCodeTip')" clearable class="w120" @keyup.enter="getDataList" />
 					</el-form-item>
+
+					<el-form-item :label="$t('customUser.realName')" prop="realName">
+						<el-input v-model="state.queryForm.realName" :placeholder="$t('customUser.realNameTip')" clearable class="w180" />
+					</el-form-item>
+
+
+					
+
+
+					<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
+						<el-input v-model="state.queryForm.nickname" :placeholder="$t('customUser.queryNicknameTip')" clearable class="w120" @keyup.enter="getDataList" />
+					</el-form-item>
+
+
+					<el-form-item :label="$t('customUser.gender')" prop="gender">
+						<div class="gender-buttons">
+							<button type="button" class="gender-btn male" :class="{ active: state.queryForm.gender === maleValue }" @click="toggleGender(maleValue)">{{ maleLabel }}</button>
+							<button type="button" class="gender-btn female" :class="{ active: state.queryForm.gender === femaleValue }" @click="toggleGender(femaleValue)">{{ femaleLabel }}</button>
+						</div>
+					</el-form-item>
+
+
 					<el-form-item :label="$t('customUser.status')" prop="status">
-						<el-select v-model="state.queryForm.status" clearable class="w110" :placeholder="$t('customUser.queryAll')">
-							<el-option v-for="item in custom_user_status" :key="item.value" :label="item.label" :value="Number(item.value)" />
-						</el-select>
+						<div class="status-toggle">
+							<button type="button" class="status-btn" :class="{ active: state.queryForm.status === normalValue }" @click="toggleStatus(normalValue)">
+								<i class="dot" :class="{ 'dot-active-normal': state.queryForm.status === normalValue }"></i>
+								<span class="status-label">{{ normalLabel }}</span>
+							</button>
+							<button type="button" class="status-btn" :class="{ active: state.queryForm.status === disabledValue }" @click="toggleStatus(disabledValue)">
+								<i class="dot" :class="{ 'dot-active-disabled': state.queryForm.status === disabledValue }"></i>
+								<span class="status-label">{{ disabledLabel }}</span>
+							</button>
+						</div>
 					</el-form-item>
+
+					
 					<div class="query-line-break"></div>
 					<el-form-item :label="$t('customUser.lblCollege')" prop="studentCollegeId">
 						<el-select
@@ -53,64 +76,34 @@
 							<el-option v-for="o in qCollegeOptions" :key="o.value" :label="o.label" :value="o.value" />
 						</el-select>
 					</el-form-item>
-					<el-form-item :label="$t('customUser.lblMajor')" prop="studentMajorId">
-						<el-select
-							v-model="state.queryForm.studentMajorId"
-							clearable
-							filterable
-							remote
-							class="w150"
-							:disabled="!state.queryForm.studentCollegeId"
-							:placeholder="$t('customUser.queryMajorTip')"
-							:remote-method="remoteQueryMajor"
-							:loading="qMajorLoading"
-							@visible-change="(v: boolean) => v && remoteQueryMajor('')"
-							@change="onQueryMajorChange"
-						>
-							<el-option v-for="o in qMajorOptions" :key="o.value" :label="o.label" :value="o.value" />
-						</el-select>
-					</el-form-item>
-					<el-form-item :label="$t('customUser.lblClass')" prop="studentClassId">
-						<el-select
-							v-model="state.queryForm.studentClassId"
-							clearable
-							filterable
-							remote
-							class="w150"
-							:disabled="!state.queryForm.studentMajorId"
-							:placeholder="$t('customUser.queryClassTip')"
-							:remote-method="remoteQueryClass"
-							:loading="qClassLoading"
-							@visible-change="(v: boolean) => v && remoteQueryClass('')"
-						>
-							<el-option v-for="o in qClassOptions" :key="o.value" :label="o.label" :value="o.value" />
-						</el-select>
-					</el-form-item>
+					<!-- 只显示学院作为组织归属筛选 -->
 					<el-form-item>
 						<el-button icon="Search" type="primary" @click="getDataList">{{ $t('common.queryBtn') }}</el-button>
 						<el-button icon="Refresh" @click="resetQuery">{{ $t('common.resetBtn') }}</el-button>
 					</el-form-item>
 				</el-form>
-			</el-row>
-			<el-row>
-				<div class="mb8" style="width: 100%">
-					<el-button v-auth="'custom_user_add'" icon="folder-add" type="primary" @click="userDialogRef.openDialog()">
-						{{ $t('common.addBtn') }}
-					</el-button>
-					<el-button
-						plain
-						v-auth="'custom_user_del'"
-						:disabled="multiple"
-						class="ml10"
-						icon="Delete"
-						type="primary"
-						@click="handleDelete(selectObjs)"
-					>
-						{{ $t('common.delBtn') }}
-					</el-button>
+				<!-- 操作/右侧工具行：把删除按钮靠近新增按钮 -->
+				<div class="search-toolbar mb8" style="width:100%">
+					<div>
+						<el-button v-auth="'custom_user_add'" icon="folder-add" type="primary" @click="userDialogRef.openDialog()">
+							{{ $t('common.addBtn') }}
+						</el-button>
+						<el-button
+							plain
+							v-auth="'custom_user_del'"
+							:disabled="multiple"
+							class="ml10"
+							icon="Delete"
+							type="primary"
+							@click="handleDelete(selectObjs)"
+						>
+							{{ $t('common.delBtn') }}
+						</el-button>
+					</div>
 					<right-toolbar v-model:showSearch="showSearch" @queryTable="getDataList" class="ml10 mr20" style="float: right" />
 				</div>
-			</el-row>
+			</div>
+			<!-- end search-block -->
 			<el-table
 				v-loading="state.loading"
 				:data="state.dataList"
@@ -122,19 +115,24 @@
 			>
 				<el-table-column :selectable="handleSelectable" type="selection" width="40" />
 				<el-table-column :label="$t('sysuser.index')" type="index" width="50" fixed="left" />
-				<el-table-column :label="$t('customUser.loginAccount')" prop="loginAccount" fixed="left" show-overflow-tooltip width="100" />
-				<el-table-column :label="$t('customUser.realName')" prop="realName" show-overflow-tooltip width="88" />
-				<el-table-column :label="$t('sysuser.nickname')" prop="nickname" show-overflow-tooltip width="88" />
-				<el-table-column :label="$t('sysuser.phone')" prop="phone" show-overflow-tooltip width="108" />
-				<el-table-column :label="$t('customUser.userType')" width="78" show-overflow-tooltip>
+				<el-table-column :label="$t('customUser.loginAccount')" prop="loginAccount" fixed="left" show-overflow-tooltip width="160" />
+				<!-- 学号/工号放在前端优先显示 -->
+				<el-table-column :label="$t('customUser.codeColumn')" width="120" show-overflow-tooltip>
 					<template #default="scope">
-						<dict-tag :options="custom_user_type" :value="scope.row.userType" />
+						{{ formatCodeCell(scope.row) }}
 					</template>
 				</el-table-column>
-				<el-table-column :label="$t('customUser.status')" width="80" show-overflow-tooltip>
+				<el-table-column :label="$t('customUser.realName')" prop="realName" show-overflow-tooltip width="160" />
+				<el-table-column :label="$t('sysuser.nickname')" prop="nickname" show-overflow-tooltip width="88" />
+				<!-- 隐藏手机号按要求，不再显示 -->
+				<el-table-column :label="$t('customUser.userType')" width="100" show-overflow-tooltip>
 					<template #default="scope">
-						<dict-tag v-if="scope.row.status === 0 || scope.row.status === 1" :options="custom_user_status" :value="scope.row.status" />
-						<span v-else>{{ scope.row.status }}</span>
+						<span :class="['type-tag', userTypeClass(scope.row.userType)]">{{ getUserTypeLabel(scope.row.userType) }}</span>
+					</template>
+				</el-table-column>
+				<el-table-column :label="$t('customUser.status')" width="90" show-overflow-tooltip>
+					<template #default="scope">
+						<span :class="['status-tag', scope.row.status === 1 ? 'status-normal' : 'status-disabled']">{{ scope.row.status === 1 ? '正常' : '禁用' }}</span>
 					</template>
 				</el-table-column>
 				<el-table-column :label="$t('customUser.orgAffiliation')" width="200" show-overflow-tooltip>
@@ -142,34 +140,40 @@
 						<span class="text-sm">{{ formatOrgCell(scope.row) }}</span>
 					</template>
 				</el-table-column>
-				<el-table-column :label="$t('customUser.codeColumn')" width="100" show-overflow-tooltip>
+				<!-- 创建时间已移除，不在列表显示 -->
+				<el-table-column :label="$t('common.action')" width="260" fixed="right">
 					<template #default="scope">
-						{{ formatCodeCell(scope.row) }}
-					</template>
-				</el-table-column>
-				<el-table-column :label="$t('sysuser.createTime')" prop="createTime" show-overflow-tooltip width="158" />
-				<el-table-column :label="$t('common.action')" width="160" fixed="right">
-					<template #default="scope">
-						<el-button v-auth="'custom_user_edit'" icon="edit-pen" text type="primary" @click="userDialogRef.openDialog(scope.row.userId)">
-							{{ $t('common.editBtn') }}
-						</el-button>
-						<el-button v-auth="'custom_user_edit'" icon="UserFilled" text type="primary" @click="openAssignRoleDialog(scope.row)">
-							{{ $t('customUser.assignRoles') }}
-						</el-button>
-						<el-tooltip :content="$t('sysuser.deleteDisabledTip')" :disabled="scope.row.loginAccount !== 'admin'" placement="top">
-							<span style="margin-left: 4px">
-								<el-button
-									icon="delete"
-									v-auth="'custom_user_del'"
-									:disabled="scope.row.loginAccount === 'admin'"
-									text
-									type="primary"
-									@click="handleDelete([scope.row.userId])"
-								>
-									{{ $t('common.delBtn') }}
+						<div class="action-grid">
+							<div>
+								<el-button v-auth="'custom_user_edit'" size="small" type="primary" icon="edit-pen" @click="userDialogRef.openDialog(scope.row.userId)">
+									{{ $t('common.editBtn') }}
 								</el-button>
-							</span>
-						</el-tooltip>
+							</div>
+							<div>
+								<el-button v-auth="'custom_user_edit'" size="small" type="warning" icon="UserFilled" @click="openAssignRoleDialog(scope.row)">
+									{{ $t('customUser.assignRoles') }}
+								</el-button>
+							</div>
+							<div>
+								<el-button size="small" type="info" icon="view" @click="openDetails(scope.row.userId)">
+									{{ $t('common.viewBtn') || '查看详情' }}
+								</el-button>
+							</div>
+							<div>
+								<el-tooltip :content="$t('sysuser.deleteDisabledTip')" :disabled="scope.row.loginAccount !== 'admin'" placement="top">
+									<el-button
+										size="small"
+										type="danger"
+										icon="delete"
+										v-auth="'custom_user_del'"
+										:disabled="scope.row.loginAccount === 'admin'"
+										@click="handleDelete([scope.row.userId])"
+									>
+										{{ $t('common.delBtn') }}
+									</el-button>
+								</el-tooltip>
+							</div>
+						</div>
 					</template>
 				</el-table-column>
 				<el-table-column :label="$t('customUser.statusSwitch')" width="72" fixed="right">
@@ -228,6 +232,48 @@
 				</span>
 			</template>
 		</el-dialog>
+
+		<!-- 用户详情弹窗 -->
+	<el-dialog v-model="detailsVisible" title="用户详情" width="640px" :close-on-click-modal="false" :destroy-on-close="true" :show-close="true">
+			<div v-if="detailsLoading" class="detail-loading"><div class="spinner" /></div>
+			<div v-else class="detail-wrap">
+				<div class="detail-top">
+					<el-image v-if="detailsAvatar" :src="detailsAvatar" fit="cover" class="detail-avatar" :preview-src-list="[detailsAvatar]" />
+					<div class="detail-meta">
+						<div class="detail-name">{{ detailsData?.base?.realName ?? detailsData?.realName ?? '—' }}</div>
+						<div class="detail-sub">{{ $t('customUser.loginAccount') }}：{{ detailsData?.base?.loginAccount ?? detailsData?.loginAccount ?? '—' }}</div>
+						<div class="detail-type-status">
+							<span :class="['type-tag', userTypeClass(detailsData?.base?.userType ?? detailsData?.userType)]">{{ getUserTypeLabel(detailsData?.base?.userType ?? detailsData?.userType) }}</span>
+							<span :class="['status-tag', (detailsData?.base?.status ?? detailsData?.status) === 1 ? 'status-normal' : 'status-disabled']">{{ (detailsData?.base?.status ?? detailsData?.status) === 1 ? '正常' : '禁用' }}</span>
+						</div>
+					</div>
+				</div>
+				<el-row :gutter="12" class="detail-grid">
+					<el-col :span="12">
+						<div class="detail-row"><strong>昵称：</strong>{{ detailsData?.base?.nickname ?? detailsData?.nickname ?? '—' }}</div>
+						<div class="detail-row"><strong>学/工号：</strong>{{ formatCodeCell(detailsData?.base || detailsData || {}) }}</div>
+						<div class="detail-row"><strong>手机：</strong>{{ detailsData?.base?.phone ?? detailsData?.phone ?? '—' }}</div>
+						<div class="detail-row"><strong>邮箱：</strong>{{ detailsData?.base?.email ?? detailsData?.email ?? '—' }}</div>
+						<div class="detail-row"><strong>生日：</strong>{{ detailsData?.base?.birthday ?? detailsData?.birthday ?? '—' }}</div>
+						<div class="detail-row"><strong>性别：</strong>{{ getGenderLabel(detailsData?.base?.gender ?? detailsData?.gender) }}</div>
+						<div class="detail-row" v-if="detailsData?.studentInfo"><strong>学生学号：</strong>{{ detailsData?.studentInfo?.studentCode ?? '—' }}</div>
+						<div class="detail-row" v-if="detailsData?.studentInfo"><strong>学生学院：</strong>{{ orgMaps.college[String(detailsData?.studentInfo?.collegeId ?? detailsData?.studentInfo?.studentCollegeId)] ?? (detailsData?.studentInfo?.collegeId ?? detailsData?.studentInfo?.studentCollegeId ?? '—') }}</div>
+						<div class="detail-row" v-if="detailsData?.studentInfo"><strong>入学日期：</strong>{{ detailsData?.studentInfo?.enrollmentDate ?? '—' }}</div>
+					</el-col>
+					<el-col :span="12">
+						<div class="detail-row"><strong>组织归属：</strong>{{ formatOrgCell(detailsData?.base || detailsData || {}) }}</div>
+						<div class="detail-row" v-if="detailsData?.teacherInfo"><strong>教职工号：</strong>{{ detailsData?.teacherInfo?.teacherCode ?? '—' }}</div>
+						<div class="detail-row" v-if="detailsData?.teacherInfo"><strong>教师学院：</strong>{{ orgMaps.college[String(detailsData?.teacherInfo?.collegeId ?? detailsData?.teacherInfo?.teacherCollegeId)] ?? (detailsData?.teacherInfo?.collegeId ?? detailsData?.teacherInfo?.teacherCollegeId ?? '—') }}</div>
+						<div class="detail-row" v-if="detailsData?.adminInfo"><strong>管理员类型：</strong>{{ detailsData?.adminInfo?.adminType ?? '—' }}</div>
+						<div class="detail-row"><strong>最后登录：</strong>{{ detailsData?.base?.lastLoginTime ?? '—' }}</div>
+						<div class="detail-row"><strong>最后登录IP：</strong>{{ detailsData?.base?.lastLoginIp ?? '—' }}</div>
+						<div class="detail-row"><strong>创建时间：</strong>{{ detailsData?.base?.createTime ?? '—' }}</div>
+						<div class="detail-row"><strong>更新时间：</strong>{{ detailsData?.base?.updateTime ?? '—' }}</div>
+					</el-col>
+				</el-row>
+			</div>
+
+		</el-dialog>
 	</div>
 </template>
 
@@ -245,15 +291,17 @@ import { useUserInfo } from '/@/stores/userInfo';
 const UserForm = defineAsyncComponent(() => import('./form.vue'));
 
 const { t } = useI18n();
+const $t = t;
 const route = useRoute();
 const { custom_user_type, custom_user_status, gender } = useDict('custom_user_type', 'custom_user_status', 'gender');
 
 /** 子路由 /admin/user/student|teacher|admin 时锁定查询的用户类型 */
 function routePathToUserScope(path: string): '' | 'student' | 'teacher' | 'admin' {
 	const p = String(path || '').split('?')[0].toLowerCase();
-	if (p.endsWith('/admin/user/student')) return 'student';
-	if (p.endsWith('/admin/user/teacher')) return 'teacher';
-	if (p.endsWith('/admin/user/admin')) return 'admin';
+	// 支持后端可能配置为 /admin/custom-user/* 或 /admin/user/* 的两种形式
+	if (p.endsWith('/admin/user/student') || p.endsWith('/admin/custom-user/student')) return 'student';
+	if (p.endsWith('/admin/user/teacher') || p.endsWith('/admin/custom-user/teacher')) return 'teacher';
+	if (p.endsWith('/admin/user/admin') || p.endsWith('/admin/custom-user/admin')) return 'admin';
 	return '';
 }
 
@@ -284,8 +332,8 @@ const treeIndex = reactive({
 	colleges: [] as { value: number; label: string }[],
 	majors: [] as { value: number; label: string }[],
 	classes: [] as { value: number; label: string }[],
-	majorsByCollege: {} as Record<string, { value: number; label: string }[]>,
-	classesByMajor: {} as Record<string, { value: number; label: string }[]>,
+	majorsByCollege: {} as Record<string, { value: number, label: string }[]>,
+	classesByMajor: {} as Record<string, { value: number, label: string }[]>,
 });
 
 const qCollegeOptions = ref<{ label: string; value: number }[]>([]);
@@ -393,6 +441,136 @@ const toNum = (v: any): number | undefined => {
 	const n = Number(v);
 	return Number.isFinite(n) ? n : undefined;
 };
+
+// 详情弹窗状态
+const detailsVisible = ref(false);
+const detailsLoading = ref(false);
+const detailsData = ref<any>(null);
+
+const openDetails = async (userId: string | number) => {
+	if (!userId) return;
+	detailsVisible.value = true;
+	detailsLoading.value = true;
+	detailsData.value = null;
+	try {
+ 		const res: any = await getCustomUserProfile(userId);
+		detailsData.value = res?.data || null;
+ 	} catch (err) {
+		// ignore; show empty
+ 	} finally {
+		detailsLoading.value = false;
+ 	}
+};
+
+const getUserTypeLabel = (v: any) => {
+ 	// 保证 custom_user_type 可被遍历：可能为数组、对象映射或其他数据结构
+ 	let list: any[] = [];
+ 	if (Array.isArray(custom_user_type)) list = custom_user_type as any[];
+ 	else if (custom_user_type && typeof custom_user_type === 'object') list = Object.values(custom_user_type as any);
+ 	else list = [];
+
+ 	const opt = list.find((o: any) => {
+ 		if (o == null) return false;
+ 		// 兼容不同字典结构：value/itemValue/dictValue，或直接字符串
+ 		const key = String(o.value ?? o.itemValue ?? o.dictValue ?? o ?? '');
+ 		return key !== '' && String(key) === String(v);
+ 	});
+ 	if (opt && opt.label) return opt.label;
+	// 兜底映射英文类型到中文
+	const map: Record<string, string> = { student: '学生', teacher: '教师', admin: '管理员' };
+	const s = String(v || '').toLowerCase();
+	return map[s] ?? String(v ?? '—');
+};
+
+const getGenderLabel = (v: any) => {
+	// gender 可能为数字或字符串或字典项
+	let list: any[] = [];
+	if (Array.isArray(gender)) list = gender as any[];
+	else if (gender && typeof gender === 'object') list = Object.values(gender as any);
+	else list = [];
+	const opt = list.find((o: any) => {
+		if (o == null) return false;
+		const key = String(o.value ?? o.itemValue ?? o.dictValue ?? o ?? '');
+		return key !== '' && String(key) === String(v);
+	});
+	if (opt && opt.label) return opt.label;
+	const map: Record<string, string> = { '1': '男', '2': '女', '男': '男', '女': '女', '0': '男' };
+	return map[String(v) ?? ''] ?? (v == null || v === '' ? '—' : String(v));
+};
+
+const userTypeClass = (v: any) => {
+ 	const s = String(v || '').toLowerCase();
+ 	if (s === 'student') return 'type-student';
+ 	if (s === 'teacher') return 'type-teacher';
+ 	return 'type-admin';
+};
+
+// --- 性别/状态按钮辅助值与切换函数 ---
+// 从字典中尽量找出“男/女”与“正常/禁用”的值与标签，若找不到则回退到常见默认
+const findDictOption = (list: any, predicate: (o: any) => boolean) => {
+	try {
+		if (!list) return null;
+		if (Array.isArray(list)) return list.find(predicate) ?? null;
+		if (typeof list === 'object') return Object.values(list).find(predicate) ?? null;
+	} catch {
+		return null;
+	}
+	return null;
+};
+
+const maleOption = computed(() => findDictOption(gender, (o: any) => String(o?.label || '').includes('男') || String(o?.label || '').toLowerCase().includes('male') || String(o?.value) === '1' || String(o?.value) === '0'));
+const femaleOption = computed(() => findDictOption(gender, (o: any) => String(o?.label || '').includes('女') || String(o?.label || '').toLowerCase().includes('female') || String(o?.value) === '2'));
+
+const maleValue = computed(() => (maleOption.value ? (maleOption.value.value ?? maleOption.value) : 1));
+const femaleValue = computed(() => (femaleOption.value ? (femaleOption.value.value ?? femaleOption.value) : 2));
+const maleLabel = computed(() => (maleOption.value ? (maleOption.value.label ?? String(maleOption.value)) : '男'));
+const femaleLabel = computed(() => (femaleOption.value ? (femaleOption.value.label ?? String(femaleOption.value)) : '女'));
+
+const toggleGender = (v: any) => {
+	const cur = state.queryForm.gender;
+	if (String(cur) === String(v)) state.queryForm.gender = '';
+	else state.queryForm.gender = v;
+	// 立即搜索以应用筛选
+	try { getDataList(); } catch { /* getDataList 在声明后可用，忽略可能的时序 */ }
+};
+
+// 状态（正常 / 禁用）
+const normalOption = computed(() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('正') || String(o?.label || '').includes('正常') || String(o?.value) === '1'));
+const disabledOption = computed(() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('禁') || String(o?.value) === '0' || String(o?.value) === '2'));
+const normalValue = computed(() => (normalOption.value ? (normalOption.value.value ?? normalOption.value) : 1));
+const disabledValue = computed(() => (disabledOption.value ? (disabledOption.value.value ?? disabledOption.value) : 0));
+// 强制使用中文标签，避免依赖字典翻译导致显示不一致
+const normalLabel = computed(() => '正常');
+const disabledLabel = computed(() => '禁用');
+
+const toggleStatus = (v: any) => {
+	const cur = state.queryForm.status;
+	if (String(cur) === String(v)) state.queryForm.status = undefined;
+	else state.queryForm.status = Number(v);
+	// 立即搜索以应用筛选
+	try { getDataList(); } catch { }
+};
+
+// 详情弹窗头像地址
+const detailsAvatar = computed(() => {
+	const d = detailsData.value || {};
+	return (
+		d?.base?.faceUrl || d?.faceUrl || d?.base?.avatarUrl || d?.avatarUrl || d?.studentInfo?.faceUrl || ''
+	);
+});
+
+const detailsOrg = computed(() => {
+	const d = detailsData.value || {};
+	const base = d?.base || d || {};
+	const org = formatOrgCell(base);
+	if (org && org !== '—') return org;
+	const s = d?.studentInfo || {};
+	if (s?.collegeId) return orgMaps.college[String(s.collegeId)] ?? String(s.collegeId);
+	const t = d?.teacherInfo || {};
+	const tc = t?.teacherCollegeId ?? t?.collegeId;
+	if (tc) return orgMaps.college[String(tc)] ?? String(tc);
+	return '—';
+});
 
 async function ensureDataScopeLoaded() {
 	if (dataScope.ready || dataScope.loading) return;
@@ -618,7 +796,7 @@ const pageListWithOrg = async (params: any) => {
 		let allRecords = Array.isArray(res?.data?.records) ? res.data.records : [];
 		allRecords = applyExtraQueryFilters(allRecords, extraFilters);
 		allRecords = applyDataScopeFilter(allRecords);
-		const filtered = allRecords.filter((r: any) => {
+	let filtered = allRecords.filter((r: any) => {
 			const passCollege =
 				selectedCollege == null || selectedCollege === '' ?
 					true
@@ -627,6 +805,12 @@ const pageListWithOrg = async (params: any) => {
 			const passClass = selectedClass == null || selectedClass === '' ? true : String(rowClassId(r) ?? '') === String(selectedClass);
 			return passCollege && passMajor && passClass;
 		});
+
+			// 若父路由限定了 userType（student/teacher/admin），前端再次过滤以确保页面仅显示对应类型
+			const routeScope = String(routeScopedUserType.value || '').toLowerCase();
+			if (routeScope) {
+				filtered = filtered.filter((r: any) => String(r?.userType || '').toLowerCase() === routeScope);
+			}
 		const start = (rawCurrent - 1) * rawSize;
 		const end = start + rawSize;
 		res = {
@@ -856,8 +1040,89 @@ const changeStatus = async (row: any) => {
 </script>
 
 <style scoped>
-.query-line-break {
-	width: 100%;
-	height: 0;
-}
+	.query-line-break {
+		width: 100%;
+		height: 0;
+	}
+
+	/* 状态与类型样式 */
+	.status-tag {
+		display: inline-block;
+		padding: 2px 8px;
+		border-radius: 12px;
+		font-size: 12px;
+		color: #fff;
+	}
+	.status-normal { background: #28a745; } /* 绿色-正常 */
+	.status-disabled { background: #e55353; } /* 红色-禁用 */
+
+	.type-tag { display:inline-block; padding:2px 8px; border-radius:10px; color:#fff; font-size:12px }
+	.type-student { background: #2d8cf0 } /* 学生-蓝 */
+	.type-teacher { background: #ff8c42 } /* 教师-橙 */
+	.type-admin { background: #7c4dff } /* 管理员-紫 */
+
+	/* 详情弹窗 */
+	.detail-row { margin: 6px 0; }
+	.detail-json { max-height: 220px; overflow: auto; background:#f7f7f7; padding:10px; border-radius:4px; margin-top:12px }
+
+	/* 按钮样式增强 */
+	.el-table .el-button {
+	  border-radius: 6px;
+	  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+	  padding: 4px 10px;
+	  font-weight: 500;
+	}
+	.el-table .el-button[type='primary'] { background-image: linear-gradient(180deg,#4f90ff,#2d8cf0); border: none; }
+	.el-table .el-button[type='warning'] { background-image: linear-gradient(180deg,#ffb74d,#ff8c42); border: none; color: #fff }
+	.el-table .el-button[type='info'] { background-image: linear-gradient(180deg,#6fc1ff,#3aa0ff); border: none; color: #fff }
+	.el-table .el-button[type='danger'] { background-image: linear-gradient(180deg,#ff8080,#e55353); border: none; color: #fff }
+	.el-table .el-button .el-icon { margin-right: 6px }
+
+	/* 操作按钮组 */
+	.action-btns { display: flex; gap: 8px; align-items: center; }
+	.action-btns .el-button { min-width: 86px; display: inline-flex; align-items: center; justify-content: center; }
+	.action-btns .el-button[type='primary'] { padding: 6px 12px }
+	.action-btns .el-button[type='warning'] { padding: 6px 12px }
+	.action-btns .el-button[type='info'] { padding: 6px 12px }
+	.action-btns .el-button[type='danger'] { padding: 6px 12px }
+
+	/* 搜索区样式 */
+	.search-block { border: 1px solid #f0f0f0; padding: 12px; border-radius: 8px; margin-bottom: 12px; background: #fff }
+	.search-form .el-form-item { margin-right: 12px }
+	.search-toolbar { display: flex; align-items: center; justify-content: space-between }
+	.radio-group .el-radio-button { margin-right: 6px }
+
+	/* 操作按钮 2x2 网格 */
+	.action-grid { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; align-items: center }
+	.action-grid > div { display: flex }
+	.action-grid .el-button { min-width: 88px; display: inline-flex; align-items: center; justify-content: center }
+
+	/* 性别按钮样式 */
+	.gender-buttons { display:flex; gap:8px }
+	.gender-btn { border:1px solid #e6e6e6; background:#fff; padding:4px 10px; border-radius:6px; cursor:pointer; color:#333 }
+	.gender-btn.male { color: #2d8cf0 }
+	.gender-btn.female { color: #ff6fa6 }
+	.gender-btn.active.male { background:#2d8cf0; color:#fff; border-color:transparent }
+	.gender-btn.active.female { background:#ff6fa6; color:#fff; border-color:transparent }
+
+	/* 状态点击切换 */
+	.status-toggle { display:flex; gap:10px; align-items:center }
+	.status-btn { display:flex; align-items:center; gap:8px; border:0; background:transparent; padding:4px 6px; cursor:pointer }
+	.status-btn .dot { width:14px; height:14px; border-radius:50%; border:1px solid #ccc; display:inline-block }
+	.dot-active-normal { background: #28a745; border-color: #28a745 }
+	.dot-active-disabled { background: #e55353; border-color: #e55353 }
+	.status-label { font-size:13px; color:#333 }
+
+	/* 详情弹窗 */
+	.detail-loading { display:flex; align-items:center; justify-content:center; min-height:160px }
+	.spinner { width:36px; height:36px; border-radius:50%; border:4px solid rgba(0,0,0,0.08); border-top-color:#2d8cf0; animation: spin 1s linear infinite }
+	@keyframes spin { to { transform: rotate(360deg) } }
+	.detail-wrap { padding: 6px 2px }
+	.detail-top { display:flex; gap:12px; align-items:center; margin-bottom:12px }
+	.detail-avatar { width:84px; height:84px; border-radius:8px; background:#f5f5f5 }
+	.detail-meta { display:flex; flex-direction:column }
+	.detail-name { font-size:18px; font-weight:600 }
+	.detail-sub { color:#666; margin-top:6px }
+	.detail-type-status { margin-top:8px; display:flex; gap:8px; align-items:center }
+	.detail-grid .detail-row { margin-bottom:8px }
 </style>

@@ -5,12 +5,27 @@
 			<el-scrollbar class="flex-auto" ref="layoutAsideScrollbarRef" @mouseenter="onAsideEnterLeave(true)" @mouseleave="onAsideEnterLeave(false)">
 				<Vertical :menuList="state.menuList" />
 			</el-scrollbar>
+
+			<!-- 左侧底部账户面板 -->
+			<div class="layout-aside-account" @mouseenter="onAsideEnterLeave(true)" @mouseleave="onAsideEnterLeave(false)">
+				<div class="account-summary" @click="accountOpen = !accountOpen">
+					<img :src="userInfos.user?.avatar || userInfos.photo || ''" class="account-avatar" />
+					<div class="account-name" v-if="!themeConfig.isCollapse">{{ userInfos.user?.username || userInfos.userName || '—' }}</div>
+					<i class="iconfont icon-xiala" style="margin-left:auto" />
+				</div>
+				<div class="account-actions" v-show="accountOpen">
+					<el-button type="text" class="w-full" @click="openPersonal">个人中心</el-button>
+					<el-button type="text" class="w-full" @click="onLogout">退出登录</el-button>
+				</div>
+				<!-- 个人信息抽屉（复用原有 personal.vue） -->
+				<PersonalDrawer ref="personalDrawerRef" />
+			</div>
 		</el-aside>
 	</div>
 </template>
 
 <script setup lang="ts" name="layoutAside">
-import { defineAsyncComponent, reactive, computed, watch, onBeforeMount, ref } from 'vue';
+import { defineAsyncComponent, reactive, computed, watch, onBeforeMount, ref, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import pinia from '/@/stores/index';
 import { useRoutesList } from '/@/stores/routesList';
@@ -18,10 +33,14 @@ import { useThemeConfig } from '/@/stores/themeConfig';
 import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes';
 import mittBus from '/@/utils/mitt';
 import { useI18n } from 'vue-i18n';
+import { useUserInfo } from '/@/stores/userInfo';
+import { ElMessageBox } from 'element-plus';
+import { logout } from '/@/api/login';
 
 // 引入组件
 const Logo = defineAsyncComponent(() => import('/@/layout/logo/index.vue'));
 const Vertical = defineAsyncComponent(() => import('/@/layout/navMenu/vertical.vue'));
+const PersonalDrawer = defineAsyncComponent(() => import('/@/views/admin/user/personal.vue'));
 const { locale } = useI18n();
 // 定义变量内容
 const layoutAsideScrollbarRef = ref();
@@ -35,6 +54,38 @@ const state = reactive<AsideState>({
 	menuList: [],
 	clientWidth: 0,
 });
+
+// 侧边栏底部账户面板
+const accountOpen = ref(false);
+const personalDrawerRef = ref();
+const userStore = useUserInfo();
+const { userInfos } = storeToRefs(userStore);
+
+const openPersonal = () => {
+	personalDrawerRef.value?.open?.();
+	accountOpen.value = false;
+};
+
+const onLogout = () => {
+	ElMessageBox({
+		title: '提示',
+		message: '确定要退出登录吗？',
+		showCancelButton: true,
+		confirmButtonText: '退出',
+		cancelButtonText: '取消',
+	})
+		.then(async () => {
+			try {
+				await logout();
+			} finally {
+				// 清除会话并重载
+				const { Session } = await import('/@/utils/storage');
+				Session.clear();
+				window.location.reload();
+			}
+		})
+		.catch(() => {});
+};
 
 // 设置菜单展开/收起时的宽度
 const setCollapseStyle = computed(() => {
@@ -158,4 +209,36 @@ watch(
 		deep: true,
 	}
 );
+
 </script>
+
+<style scoped lang="scss">
+.layout-aside-account {
+	padding: 12px;
+	border-top: 1px solid rgba(0,0,0,0.04);
+}
+.account-summary {
+	display:flex;
+	align-items:center;
+	gap:10px;
+	cursor:pointer;
+	padding:6px 4px;
+}
+.account-avatar{
+	width:36px;
+	height:36px;
+	border-radius:6px;
+	object-fit:cover;
+}
+.account-name{
+	font-size:13px;
+	color:var(--el-text-color-primary);
+	font-weight:500;
+}
+.account-actions{
+	margin-top:8px;
+	display:flex;
+	flex-direction:column;
+	gap:6px;
+}
+</style>

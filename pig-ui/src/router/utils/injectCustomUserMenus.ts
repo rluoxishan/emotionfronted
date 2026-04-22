@@ -72,6 +72,8 @@ function wrapCustomUserManagementGroup(leaf: any): any {
 
 		name: leaf.name || 'customUserManagement',
 
+		component: undefined,
+
 		meta: {
 
 			...baseMeta,
