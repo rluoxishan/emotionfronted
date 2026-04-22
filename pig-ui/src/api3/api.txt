@@ -1,0 +1,141 @@
+新增用户
+请求体
+{  "loginAccount": "string",  "password": "string",  "nickname": "string",  "realName": "string",  "gender": 0,  "phone": "string",  "email": "string",  "avatarUrl": "string",  "faceUrl": "string",  "birthday": "2026-04-22",  "userType": "string",  "status": 0,  "studentCode": "string",  "teacherCode": "string",  "collegeId": 0,  "majorId": 0,  "gradeId": 0,  "classId": 0,  "advisorId": 0,  "enrollmentDate": "2026-04-22",  "position": "string",  "adminType": 0,  "manageScope": "string"}
+响应体
+200 OK{  "code": 0,  "msg": "string",  "data": 0}
+403Forbidden{  "code": 0,  "msg": "string",  "data": "string"}
+500Internal Server Error{  "code": 0,  "msg": "string",  "data": "string"}
+
+
+
+
+
+修改用户信息
+请求体
+{  "id": 0,  "password": "string",  "nickname": "string",  "realName": "string",  "gender": 0,  "phone": "string",  "email": "string",  "avatarUrl": "string",  "faceUrl": "string",  "birthday": "2026-04-22",  "status": 0,  "studentCode": "string",  "collegeId": 0,  "majorId": 0,  "gradeId": 0,  "classId": 0,  "advisorId": 0,  "enrollmentDate": "2026-04-22",  "studentExtStatus": 0,  "teacherCode": "string",  "teacherCollegeId": 0,  "position": "string",  "teacherExtStatus": 0,  "adminType": 0,  "manageScope": "string",  "adminExtStatus": 0}
+响应体
+200OK{  "code": 0,  "msg": "string",  "data": true}
+403Forbidden{  "code": 0,  "msg": "string",  "data": "string"}
+500Internal Server Error{  "code": 0,  "msg": "string",  "data": "string"}
+
+
+
+
+
+
+用户详细信息{userID}
+响应体
+200OK
+{  "code": 0,  "msg": "string",  "data": {    "base": {      "id": 0,      "loginAccount": "string",      "password": "string",      "nickname": "string",      "realName": "string",      "gender": 0,      "phone": "string",      "email": "string",      "avatarUrl": "string",      "faceUrl": "string",      "birthday": "2026-04-22",      "userType": "string",      "status": 0,      "lastLoginTime": "2026-04-22T06:36:39.587Z",      "lastLoginIp": "string",      "createBy": 0,      "createTime": "2026-04-22T06:36:39.587Z",      "updateBy": 0,      "updateTime": "2026-04-22T06:36:39.587Z"    },    "faceUrl": "string",    "studentInfo": {      "id": 0,      "userId": 0,      "studentCode": "string",      "collegeId": 0,      "majorId": 0,      "gradeId": 0,      "classId": 0,      "advisorId": 0,      "enrollmentDate": "2026-04-22",      "status": 0,      "createBy": 0,      "createTime": "2026-04-22T06:36:39.587Z",      "updateBy": 0,      "updateTime": "2026-04-22T06:36:39.587Z"    },    "teacherInfo": {      "id": 0,      "userId": 0,      "teacherCode": "string",      "collegeId": 0,      "position": "string",      "status": 0,      "createBy": 0,      "createTime": "2026-04-22T06:36:39.587Z",      "updateBy": 0,      "updateTime": "2026-04-22T06:36:39.587Z"    },    "adminInfo": {      "id": 0,      "userId": 0,      "adminType": 0,      "manageScope": "string",      "status": 0,      "createBy": 0,      "createTime": "2026-04-22T06:36:39.587Z",      "updateBy": 0,      "updateTime": "2026-04-22T06:36:39.587Z"    }
+  }
+}
+403Forbidden{  "code": 0,  "msg": "string",  "data": "string"}
+500Internal Server Error{  "code": 0,  "msg": "string",  "data": "string"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+分页查询用户
+请求参数
+Name	Description
+records
+array<any>
+(query)
+total
+integer($int64)
+(query)
+total
+size
+integer($int64)
+(query)
+size
+current
+integer($int64)
+(query)
+current
+userType
+string
+(query)
+用户类型 student/teacher/admin
+
+userType
+loginAccount
+string
+(query)
+登录账号模糊
+
+loginAccount
+realName
+string
+(query)
+真实姓名模糊
+
+realName
+phone
+string
+(query)
+手机号模糊
+
+phone
+faceUrl
+string
+(query)
+人脸照片URL模糊
+
+faceUrl
+studentCollegeId
+integer($int64)
+(query)
+学生-学院ID
+
+studentCollegeId
+studentMajorId
+integer($int64)
+(query)
+学生-专业ID
+
+studentMajorId
+studentGradeId
+integer($int64)
+(query)
+学生-年级ID
+
+studentGradeId
+studentClassId
+integer($int64)
+(query)
+学生-班级ID
+
+studentClassId
+teacherCollegeId
+integer($int64)
+(query)
+教师-学院ID
+
+teacherCollegeId
+includeDeleted
+boolean
+(query)
+是否包含软删除(status=2)，默认 false
+
+
+
+
+响应体
+200OK
+{  "code": 0,  "msg": "string",  "data": {    "size": 0,    "total": 0,    "current": 0,    "records": [      {        "userId": 0,        "loginAccount": "string",        "phone": "string",        "realName": "string",        "nickname": "string",        "faceUrl": "string",        "userType": "string",        "status": 0,        "createTime": "2026-04-22T06:38:24.911Z",        "studentCode": "string",        "studentCollegeId": 0,        "majorId": 0,        "gradeId": 0,        "classId": 0,        "teacherCode": "string",        "teacherCollegeId": 0      }
+    ]
+  }
+}
+403Forbidden{  "code": 0,  "msg": "string",  "data": "string"}
+500Internal Server Error{  "code": 0,  "msg": "string",  "data": "string"}
+

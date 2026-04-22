@@ -69,6 +69,97 @@ body,
 			overflow: hidden;
 		}
 	}
+
+/* 自定义：侧边栏 - 温和的浅海蓝主题，低对比度但可见，图标带暖色点缀 */
+.layout-aside {
+	background: linear-gradient(180deg, #eaf6f8 0%, #dff3f6 100%) !important;
+	color: #1f3940;
+}
+
+.layout-aside .el-menu {
+	background: transparent !important;
+}
+
+.layout-aside .el-menu-item,
+.layout-aside .el-sub-menu__title {
+	color: rgba(31,57,64,0.95);
+}
+
+/* 图标默认带一点柔和色，激活项为温暖的珊瑚色 */
+.layout-aside .svg-icon,
+.layout-aside .el-menu-item i,
+.layout-aside .el-sub-menu__title i {
+	color: #5fb3c6; /* 柔和青色 */
+}
+
+.layout-aside .el-menu-item.is-active > .el-menu-item > .el-icon,
+.layout-aside .el-menu-item.is-active .svg-icon,
+.layout-aside .el-sub-menu.is-active > .el-sub-menu__title,
+.layout-aside .el-menu-item.is-active > .el-menu-item .svg-icon {
+	color: #ff7b6b; /* 温暖珊瑚色（爱心主题色） */
+}
+
+.layout-aside .el-menu-item:hover .svg-icon,
+.layout-aside .el-sub-menu__title:hover .svg-icon {
+	color: #7fd6e8;
+}
+
+/* 侧边栏底部管理员入口占位样式 */
+.layout-aside .aside-footer {
+	position: absolute;
+	left: 12px;
+	bottom: 12px;
+	right: 12px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.layout-aside .aside-footer .admin-btn {
+	display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;cursor:pointer;background:rgba(95,179,198,0.08);
+}
+
+.layout-aside .aside-footer .admin-avatar { width:34px;height:34px;border-radius:8px;overflow:hidden;border:1px solid rgba(31,57,64,0.06); }
+
+/* 降低边界线对比，保持轻量感 */
+.layout-aside { border-right: 1px solid rgba(31,57,64,0.06); position: relative; z-index: 2600; }
+
+/* 收起时侧边栏底部头像样式（窄宽度，显示小圆点） */
+.layout-aside.layout-aside-pc-64 .aside-footer { left: 6px; right: 6px; bottom: 8px; }
+.layout-aside.layout-aside-pc-64 .aside-footer .admin-btn { padding:4px;border-radius:50%;background:transparent; }
+.layout-aside.layout-aside-pc-64 .aside-footer .admin-avatar { width:28px;height:28px;border-radius:50%; }
+
+/* 当侧栏为非常窄的1px状态，仍居中显示头像 */
+.layout-aside.layout-aside-pc-1 .aside-footer { left: 6px; right: 6px; bottom: 8px; }
+.layout-aside.layout-aside-pc-1 .aside-footer .admin-btn { padding:4px;border-radius:50%;background:transparent; }
+.layout-aside.layout-aside-pc-1 .aside-footer .admin-avatar { width:24px;height:24px;border-radius:50%; }
+
+/* 确保个人抽屉与顶部按钮位于最上层，避免被其它容器遮挡 */
+.el-drawer__wrapper,
+.el-drawer {
+	z-index: 4000 !important;
+}
+
+/* 侧栏底部头像置顶，防止被主容器覆盖 */
+.layout-aside .aside-footer { z-index: 3200; pointer-events: auto; }
+
+.layout-aside .aside-footer .admin-btn { pointer-events: auto; cursor: pointer; }
+
+/* --- 修复：允许 header 内的绝对/固定元素不被父滚动容器裁切 --- */
+/* 只对布局视图区的滚动包装器生效，尽量减少副作用 */
+.layout-container-view .el-scrollbar__wrap {
+	overflow: visible !important;
+}
+
+/* 提升 header 和导航条的层级，保证按钮、抽屉触发器可见 */
+.layout-header {
+	position: relative !important;
+	z-index: 2600 !important;
+}
+.layout-navbars-breadcrumb-index {
+	position: relative !important;
+	z-index: 2700 !important;
+}
 	.layout-header {
 		padding: 0 !important;
 		height: auto !important;

@@ -103,41 +103,75 @@
 	left: 0;
 	bottom: 0;
 	z-index: 0;
+	opacity: 0.9;
+	filter: blur(0px);
 }
+
+/* 页面整体布局：两列布局，居中对齐，左侧大图，右侧卡片 */
 .login-container {
 	width: 100vw;
 	height: 100vh;
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
-	grid-gap: 18rem;
-	padding: 0 2rem;
+	grid-template-columns: 1fr 520px;
+	align-items: center;
+	/* 允许单元格内部水平对齐定制 */
+	justify-items: stretch;
+	gap: 4rem;
+	padding: 2rem 3rem;
 }
 
 .img {
 	display: flex;
-	justify-content: flex-end;
+	justify-content: center;
 	align-items: center;
 }
 
 .img img {
-	z-index: 0;
-	width: 500px;
+	z-index: 1;
+	width: 760px; /* 放大左侧图片以符合要求 */
+	max-width: 100%;
+	border-radius: 12px;
+	box-shadow: 0 12px 30px rgba(25, 41, 61, 0.08);
+	background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,252,255,0.9));
+	padding: 2.2rem;
 }
 
 .login-title {
 	font-size: 20px;
-	font-weight: 500;
+	font-weight: 600;
 	font-family: PingFang SC, Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif;
-	margin-bottom: 32px;
+	margin-bottom: 18px;
+	color: #0f1724;
 }
+
 .login-box {
 	display: flex;
 	align-items: center;
-	text-align: center;
+	text-align: left;
+	width: 100%;
+	justify-content: center;
+	/* 将卡片放置到右侧单元格的偏右位置 */
+	justify-self: end;
+	margin-right: 3rem;
+}
+
+.img {
+	/* 将左侧图片对齐到左侧单元格 */
+	justify-self: start;
+}
+
+.login-box .card {
+	width: 100%;
+	max-width: 460px;
+	background: #ffffff;
+	border-radius: 12px;
+	padding: 26px 28px;
+	box-shadow: 0 10px 30px rgba(20,32,64,0.06);
+	border: 1px solid rgba(15,23,42,0.04);
 }
 
 .login-form {
-	width: 400px;
+	width: 100%;
 }
 
 .avatar {
@@ -154,24 +188,18 @@
 
 @media screen and (max-width: 1180px) {
 	.login-container {
-		grid-gap: 4rem;
-	}
-	.login-form {
-		width: 400px;
-	}
-
-	.login-form h2 {
-		font-size: 2.4rem;
-		margin: 8px 0;
+		grid-template-columns: 1fr 420px;
+		gap: 2.5rem;
+		padding: 1.5rem;
 	}
 
 	.img img {
-		width: 360px;
+		width: 520px;
 	}
 
-	.avatar {
-		width: 280px;
-		height: 80px;
+	.login-box .card {
+		max-width: 420px;
+		padding: 22px;
 	}
 }
 
@@ -186,9 +214,16 @@
 
 	.login-container {
 		grid-template-columns: 1fr;
+		padding: 1rem;
 	}
 
 	.login-box {
 		justify-content: center;
+	}
+
+	.login-box .card {
+		box-shadow: none;
+		border-radius: 8px;
+		padding: 18px;
 	}
 }

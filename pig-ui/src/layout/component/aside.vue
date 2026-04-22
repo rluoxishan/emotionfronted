@@ -5,12 +5,19 @@
 			<el-scrollbar class="flex-auto" ref="layoutAsideScrollbarRef" @mouseenter="onAsideEnterLeave(true)" @mouseleave="onAsideEnterLeave(false)">
 				<Vertical :menuList="state.menuList" />
 			</el-scrollbar>
+			<!-- 侧边栏底部管理员入口 -->
+			<div class="aside-footer" @click.stop="onPersonalClick" v-if="showAsideFooter" role="button" aria-label="打开个人中心" title="个人中心">
+				<div class="admin-btn">
+					<img v-if="userAvatar" :src="userAvatar" class="admin-avatar" />
+				</div>
+			</div>
 		</el-aside>
 	</div>
 </template>
 
 <script setup lang="ts" name="layoutAside">
 import { defineAsyncComponent, reactive, computed, watch, onBeforeMount, ref } from 'vue';
+import { useUserInfo } from '/@/stores/userInfo';
 import { storeToRefs } from 'pinia';
 import pinia from '/@/stores/index';
 import { useRoutesList } from '/@/stores/routesList';
@@ -35,6 +42,25 @@ const state = reactive<AsideState>({
 	menuList: [],
 	clientWidth: 0,
 });
+
+// 用户信息（用于侧边栏底部头像）
+const storesUser = useUserInfo();
+const userInfos = storeToRefs(storesUser).userInfos;
+const userAvatar = computed(() => {
+	const a = userInfos.value?.user?.avatar || '';
+	const base = import.meta.env.VITE_API_URL || '';
+	if (!a) return '';
+	// 如果已经是完整 URL 或 data:，直接返回
+	if (/^(https?:)?\/\//.test(a) || a.startsWith('data:')) return a;
+	// 以 / 开头的相对路径，拼接 base
+	return `${base}${a}`;
+});
+// 始终显示底部头像（在手机端隐藏），在收起时显示小圆点头像
+const showAsideFooter = computed(() => state.clientWidth > 480);
+// 打开右侧个人抽屉，使用 mittBus 发送事件，breadcrumb 的 User 组件会监听并打开抽屉
+const onPersonalClick = () => {
+	(mittBus as any).emit('openPersonalDrawer');
+};
 
 // 设置菜单展开/收起时的宽度
 const setCollapseStyle = computed(() => {
