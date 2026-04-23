@@ -23,7 +23,7 @@ export const useThemeConfig = defineStore('themeConfig', {
 			 * 顶栏设置
 			 */
 			// 默认顶栏导航背景颜色
-			topBar: '#ffffff',
+			topBar: '#fffdf7',
 			// 默认顶栏导航字体颜色
 			topBarColor: '#606266',
 			// 是否开启顶栏背景颜色渐变
@@ -33,7 +33,7 @@ export const useThemeConfig = defineStore('themeConfig', {
 			 * 菜单设置
 			 */
 			// 默认菜单导航背景颜色
-			menuBar: '#FFFFFF',
+			menuBar: '#fdf6e6',
 			// 默认菜单导航字体颜色
 			menuBarColor: '#505968',
 			// 默认菜单高亮背景色
@@ -99,7 +99,7 @@ export const useThemeConfig = defineStore('themeConfig', {
 			// 是否开启色弱模式
 			isInvert: false,
 			// 是否开启水印
-			isWartermark: true,
+			isWartermark: false,
 			// 水印文案
 			wartermarkText: 'Pig',
 

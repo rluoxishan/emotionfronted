@@ -16,16 +16,15 @@
 					</el-form-item>
 					
 					<el-form-item :label="$t('customUser.accountOrPhone')" prop="accountOrPhone">
-						<!-- 增加输入框宽度以容纳 13 位账号 -->
-						<el-input v-model="state.queryForm.accountOrPhone" :placeholder="$t('customUser.accountOrPhoneTip')" clearable class="w240" />
+						<el-input v-model="state.queryForm.accountOrPhone" :placeholder="$t('customUser.accountOrPhoneTip')" clearable class="query-input-account" />
 					</el-form-item>
 <!-- 学工号与性别对调：先显示学工号，再昵称，再性别 -->
 					<el-form-item :label="$t('customUser.workCode')" prop="workCode">
-						<el-input v-model="state.queryForm.workCode" :placeholder="$t('customUser.queryWorkCodeTip')" clearable class="w120" @keyup.enter="getDataList" />
+						<el-input v-model="state.queryForm.workCode" :placeholder="$t('customUser.queryWorkCodeTip')" clearable class="query-input-code" @keyup.enter="getDataList" />
 					</el-form-item>
 
 					<el-form-item :label="$t('customUser.realName')" prop="realName">
-						<el-input v-model="state.queryForm.realName" :placeholder="$t('customUser.realNameTip')" clearable class="w180" />
+						<el-input v-model="state.queryForm.realName" :placeholder="$t('customUser.realNameTip')" clearable class="query-input-name" />
 					</el-form-item>
 
 
@@ -33,7 +32,7 @@
 
 
 					<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
-						<el-input v-model="state.queryForm.nickname" :placeholder="$t('customUser.queryNicknameTip')" clearable class="w120" @keyup.enter="getDataList" />
+						<el-input v-model="state.queryForm.nickname" :placeholder="$t('customUser.queryNicknameTip')" clearable class="query-input-nickname" @keyup.enter="getDataList" />
 					</el-form-item>
 
 
@@ -55,18 +54,26 @@
 								<i class="dot" :class="{ 'dot-active-disabled': state.queryForm.status === disabledValue }"></i>
 								<span class="status-label">{{ disabledLabel }}</span>
 							</button>
+							<button type="button" class="status-btn" :class="{ active: state.queryForm.status === warningValue }" @click="toggleStatus(warningValue)">
+								<i class="dot" :class="{ 'dot-active-warning': state.queryForm.status === warningValue }"></i>
+								<span class="status-label">{{ warningLabel }}</span>
+							</button>
 						</div>
 					</el-form-item>
 
 					
 					<div class="query-line-break"></div>
-					<el-form-item :label="$t('customUser.lblCollege')" prop="studentCollegeId">
+					<el-form-item
+						v-if="showOrgSearchFilters"
+						:label="$t('customUser.lblCollege')"
+						prop="studentCollegeId"
+					>
 						<el-select
 							v-model="state.queryForm.studentCollegeId"
 							clearable
 							filterable
 							remote
-							class="w150"
+							class="query-input-college"
 							:placeholder="$t('customUser.queryCollegeTip')"
 							:remote-method="remoteQueryCollege"
 							:loading="qCollegeLoading"
@@ -76,43 +83,91 @@
 							<el-option v-for="o in qCollegeOptions" :key="o.value" :label="o.label" :value="o.value" />
 						</el-select>
 					</el-form-item>
-					<!-- 只显示学院作为组织归属筛选 -->
-					<el-form-item>
-						<el-button icon="Search" type="primary" @click="getDataList">{{ $t('common.queryBtn') }}</el-button>
-						<el-button icon="Refresh" @click="resetQuery">{{ $t('common.resetBtn') }}</el-button>
-					</el-form-item>
-				</el-form>
-				<!-- 操作/右侧工具行：把删除按钮靠近新增按钮 -->
-				<div class="search-toolbar mb8" style="width:100%">
-					<div>
-						<el-button v-auth="'custom_user_add'" icon="folder-add" type="primary" @click="userDialogRef.openDialog()">
-							{{ $t('common.addBtn') }}
-						</el-button>
-						<el-button
-							plain
-							v-auth="'custom_user_del'"
-							:disabled="multiple"
-							class="ml10"
-							icon="Delete"
-							type="primary"
-							@click="handleDelete(selectObjs)"
+					<el-form-item
+						v-if="showOrgSearchFilters && (routeScopedUserType === 'student' || !routeScopedUserType)"
+						:label="$t('customUser.majorId')"
+						prop="studentMajorId"
+					>
+						<el-select
+							v-model="state.queryForm.studentMajorId"
+							clearable
+							filterable
+							remote
+							class="query-input-major"
+							:placeholder="$t('customUser.queryMajorTip')"
+							:remote-method="remoteQueryMajor"
+							:loading="qMajorLoading"
+							:disabled="!state.queryForm.studentCollegeId"
+							@visible-change="(v: boolean) => v && remoteQueryMajor('')"
+							@change="onQueryMajorChange"
 						>
-							{{ $t('common.delBtn') }}
-						</el-button>
+							<el-option v-for="o in qMajorOptions" :key="o.value" :label="o.label" :value="o.value" />
+						</el-select>
+					</el-form-item>
+					<el-form-item
+						v-if="showOrgSearchFilters && (routeScopedUserType === 'student' || !routeScopedUserType)"
+						:label="$t('customUser.classId')"
+						prop="studentClassId"
+					>
+						<el-select
+							v-model="state.queryForm.studentClassId"
+							clearable
+							filterable
+							remote
+							class="query-input-class"
+							:placeholder="$t('customUser.queryClassTip')"
+							:remote-method="remoteQueryClass"
+							:loading="qClassLoading"
+							:disabled="!state.queryForm.studentMajorId"
+							@visible-change="(v: boolean) => v && remoteQueryClass('')"
+						>
+							<el-option v-for="o in qClassOptions" :key="o.value" :label="o.label" :value="o.value" />
+						</el-select>
+					</el-form-item>
+					<!-- 只显示学院作为组织归属筛选 -->
+					<div class="query-actions-row">
+						<el-button icon="Search" type="primary" class="query-btn-soft" @click="getDataList">{{ $t('common.queryBtn') }}</el-button>
+						<el-button icon="Refresh" class="reset-btn-soft" @click="resetQuery">{{ $t('common.resetBtn') }}</el-button>
 					</div>
-					<right-toolbar v-model:showSearch="showSearch" @queryTable="getDataList" class="ml10 mr20" style="float: right" />
-				</div>
+				</el-form>
 			</div>
 			<!-- end search-block -->
-			<el-table
-				v-loading="state.loading"
-				:data="state.dataList"
-				@selection-change="handleSelectionChange"
-				border
-				:cell-style="tableStyle.cellStyle"
-				:header-cell-style="tableStyle.headerCellStyle"
-				table-layout="fixed"
-			>
+			<div class="middle-block">
+				<span class="result-type-tip">{{ currentPageTypeLabel }}</span>
+				<div class="middle-actions">
+					<el-button v-auth="'custom_user_add'" icon="folder-add" type="primary" class="add-btn-soft" @click="userDialogRef.openDialog()">
+						{{ $t('common.addBtn') }}
+					</el-button>
+					<el-button icon="Upload" type="primary" plain class="ml10 import-btn-soft" @click="openImportDialog">
+						导入
+					</el-button>
+					<el-button icon="Download" plain class="ml10 export-btn-soft" @click="handleExport">
+						导出
+					</el-button>
+					<el-button
+						plain
+						v-auth="'custom_user_del'"
+						:disabled="multiple"
+						class="ml10"
+						icon="Delete"
+						type="primary"
+						@click="handleDelete(selectObjs)"
+					>
+						{{ $t('common.delBtn') }}
+					</el-button>
+				</div>
+			</div>
+			<div class="result-block">
+				<el-table
+					v-loading="state.loading"
+					:data="state.dataList"
+					:row-class-name="tableRowClassName"
+					@selection-change="handleSelectionChange"
+					border
+					:cell-style="tableStyle.cellStyle"
+					:header-cell-style="tableStyle.headerCellStyle"
+					table-layout="fixed"
+				>
 				<el-table-column :selectable="handleSelectable" type="selection" width="40" />
 				<el-table-column :label="$t('sysuser.index')" type="index" width="50" fixed="left" />
 				<el-table-column :label="$t('customUser.loginAccount')" prop="loginAccount" fixed="left" show-overflow-tooltip width="160" />
@@ -125,53 +180,29 @@
 				<el-table-column :label="$t('customUser.realName')" prop="realName" show-overflow-tooltip width="160" />
 				<el-table-column :label="$t('sysuser.nickname')" prop="nickname" show-overflow-tooltip width="88" />
 				<!-- 隐藏手机号按要求，不再显示 -->
-				<el-table-column :label="$t('customUser.userType')" width="100" show-overflow-tooltip>
-					<template #default="scope">
-						<span :class="['type-tag', userTypeClass(scope.row.userType)]">{{ getUserTypeLabel(scope.row.userType) }}</span>
-					</template>
-				</el-table-column>
 				<el-table-column :label="$t('customUser.status')" width="90" show-overflow-tooltip>
 					<template #default="scope">
-						<span :class="['status-tag', scope.row.status === 1 ? 'status-normal' : 'status-disabled']">{{ scope.row.status === 1 ? '正常' : '禁用' }}</span>
+						<span :class="['status-tag', `status-${resolveStatusMeta(scope.row.status).key}`]">{{ resolveStatusMeta(scope.row.status).label }}</span>
 					</template>
 				</el-table-column>
-				<el-table-column :label="$t('customUser.orgAffiliation')" width="200" show-overflow-tooltip>
+				<el-table-column :label="$t('customUser.orgAffiliation')" min-width="240" show-overflow-tooltip>
 					<template #default="scope">
-						<span class="text-sm">{{ formatOrgCell(scope.row) }}</span>
+						<span class="text-sm org-cell-text">{{ formatOrgCell(scope.row) }}</span>
 					</template>
 				</el-table-column>
 				<!-- 创建时间已移除，不在列表显示 -->
-				<el-table-column :label="$t('common.action')" width="260" fixed="right">
+				<el-table-column :label="$t('common.action')" width="230" fixed="right">
 					<template #default="scope">
 						<div class="action-grid">
 							<div>
-								<el-button v-auth="'custom_user_edit'" size="small" type="primary" icon="edit-pen" @click="userDialogRef.openDialog(scope.row.userId)">
-									{{ $t('common.editBtn') }}
+								<el-button size="small" type="primary" icon="view" @click="userDialogRef.openViewDialog(scope.row.userId)">
+									详情/修改
 								</el-button>
 							</div>
 							<div>
 								<el-button v-auth="'custom_user_edit'" size="small" type="warning" icon="UserFilled" @click="openAssignRoleDialog(scope.row)">
 									{{ $t('customUser.assignRoles') }}
 								</el-button>
-							</div>
-							<div>
-								<el-button size="small" type="info" icon="view" @click="openDetails(scope.row.userId)">
-									{{ $t('common.viewBtn') || '查看详情' }}
-								</el-button>
-							</div>
-							<div>
-								<el-tooltip :content="$t('sysuser.deleteDisabledTip')" :disabled="scope.row.loginAccount !== 'admin'" placement="top">
-									<el-button
-										size="small"
-										type="danger"
-										icon="delete"
-										v-auth="'custom_user_del'"
-										:disabled="scope.row.loginAccount === 'admin'"
-										@click="handleDelete([scope.row.userId])"
-									>
-										{{ $t('common.delBtn') }}
-									</el-button>
-								</el-tooltip>
 							</div>
 						</div>
 					</template>
@@ -189,11 +220,99 @@
 						<span v-else>—</span>
 					</template>
 				</el-table-column>
-			</el-table>
-			<pagination v-bind="state.pagination" @current-change="currentChangeHandle" @size-change="sizeChangeHandle" />
+				<el-table-column :label="$t('common.delBtn')" width="96" fixed="right">
+					<template #default="scope">
+						<el-tooltip :content="$t('sysuser.deleteDisabledTip')" :disabled="scope.row.loginAccount !== 'admin'" placement="top">
+							<el-button
+								size="small"
+								type="danger"
+								icon="delete"
+								v-auth="'custom_user_del'"
+								:disabled="scope.row.loginAccount === 'admin'"
+								@click="handleDelete([scope.row.userId])"
+							>
+								{{ $t('common.delBtn') }}
+							</el-button>
+						</el-tooltip>
+					</template>
+				</el-table-column>
+				</el-table>
+				<div class="result-pagination">
+					<pagination v-bind="state.pagination" @current-change="currentChangeHandle" @size-change="sizeChangeHandle" />
+				</div>
+			</div>
 		</div>
 
 		<user-form ref="userDialogRef" @refresh="getDataList(false)" />
+
+		<el-dialog v-model="importDialog.visible" title="批量导入用户" width="720px" :close-on-click-modal="false" destroy-on-close>
+			<div class="import-grid">
+				<div class="import-left">
+					<div class="import-section-title">1）上传 Excel（必传）</div>
+					<el-upload
+						:limit="1"
+						:auto-upload="false"
+						:show-file-list="true"
+						accept=".xlsx"
+						:on-change="onExcelChange"
+						:on-remove="onExcelRemove"
+						drag
+					>
+						<el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+						<div class="el-upload__text">将 .xlsx 拖到这里，或 <em>点击选择</em></div>
+					</el-upload>
+				</div>
+				<div class="import-right">
+					<div class="import-section-title">2）上传人脸照片 Zip（可选）</div>
+					<el-upload
+						:limit="1"
+						:auto-upload="false"
+						:show-file-list="true"
+						accept=".zip"
+						:on-change="onZipChange"
+						:on-remove="onZipRemove"
+						drag
+					>
+						<el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+						<div class="el-upload__text">将 .zip 拖到这里，或 <em>点击选择</em></div>
+					</el-upload>
+					<div class="import-switches">
+						<el-switch v-model="importDialog.strictFaceMatch" />
+						<span class="import-switch-label">严格匹配（zip 存在时，手机号找不到人脸则该行失败回滚）</span>
+					</div>
+					<div class="import-switches">
+						<el-switch v-model="importDialog.dryRun" />
+						<span class="import-switch-label">仅校验（dryRun，不落库不上传）</span>
+					</div>
+				</div>
+			</div>
+
+			<el-divider class="import-divider">导入要求（请按此准备文件）</el-divider>
+			<div class="import-tips">
+				<div class="tip-title">接口与参数</div>
+				<div class="tip-line">- POST /admin/custom-user/import（multipart/form-data）</div>
+				<div class="tip-line">- 表单字段：excel（必传 .xlsx）、facesZip（可选 .zip）</div>
+				<div class="tip-line">- Query：strictFaceMatch（默认 true）、dryRun（默认 false）</div>
+
+				<div class="tip-title mt10">Excel 表头（第一行必须为英文列名）</div>
+				<div class="tip-line">- 基础：userType, phone, password, realName, nickname, gender, birthday, status</div>
+				<div class="tip-line">- 学生：collegeId, majorId, gradeId, enrollmentDate, classId, advisorId, studentCode</div>
+				<div class="tip-line">- 教师：collegeId, position, teacherCode</div>
+				<div class="tip-line">- 管理员：adminType, manageScope</div>
+
+				<div class="tip-title mt10">zip 人脸命名规则（按手机号匹配）</div>
+				<div class="tip-line">- 文件名：{phone}.jpg|jpeg|png|webp（允许有目录，按文件名最后一段匹配）</div>
+				<div class="tip-line">- 同手机号多张：当前取第一张</div>
+			</div>
+
+			<template #footer>
+				<span class="dialog-footer">
+					<el-button :disabled="importDialog.uploading" @click="importDialog.visible = false">取消</el-button>
+					<el-button type="primary" :loading="importDialog.uploading" @click="submitImport">开始导入</el-button>
+				</span>
+			</template>
+		</el-dialog>
+
 		<el-dialog v-model="roleDialog.visible" :title="$t('customUser.assignRolesTitle')" width="520px" :close-on-click-modal="false" destroy-on-close>
 			<el-form label-width="90px">
 				<el-form-item :label="$t('customUser.realName')">
@@ -232,53 +351,11 @@
 				</span>
 			</template>
 		</el-dialog>
-
-		<!-- 用户详情弹窗 -->
-	<el-dialog v-model="detailsVisible" title="用户详情" width="640px" :close-on-click-modal="false" :destroy-on-close="true" :show-close="true">
-			<div v-if="detailsLoading" class="detail-loading"><div class="spinner" /></div>
-			<div v-else class="detail-wrap">
-				<div class="detail-top">
-					<el-image v-if="detailsAvatar" :src="detailsAvatar" fit="cover" class="detail-avatar" :preview-src-list="[detailsAvatar]" />
-					<div class="detail-meta">
-						<div class="detail-name">{{ detailsData?.base?.realName ?? detailsData?.realName ?? '—' }}</div>
-						<div class="detail-sub">{{ $t('customUser.loginAccount') }}：{{ detailsData?.base?.loginAccount ?? detailsData?.loginAccount ?? '—' }}</div>
-						<div class="detail-type-status">
-							<span :class="['type-tag', userTypeClass(detailsData?.base?.userType ?? detailsData?.userType)]">{{ getUserTypeLabel(detailsData?.base?.userType ?? detailsData?.userType) }}</span>
-							<span :class="['status-tag', (detailsData?.base?.status ?? detailsData?.status) === 1 ? 'status-normal' : 'status-disabled']">{{ (detailsData?.base?.status ?? detailsData?.status) === 1 ? '正常' : '禁用' }}</span>
-						</div>
-					</div>
-				</div>
-				<el-row :gutter="12" class="detail-grid">
-					<el-col :span="12">
-						<div class="detail-row"><strong>昵称：</strong>{{ detailsData?.base?.nickname ?? detailsData?.nickname ?? '—' }}</div>
-						<div class="detail-row"><strong>学/工号：</strong>{{ formatCodeCell(detailsData?.base || detailsData || {}) }}</div>
-						<div class="detail-row"><strong>手机：</strong>{{ detailsData?.base?.phone ?? detailsData?.phone ?? '—' }}</div>
-						<div class="detail-row"><strong>邮箱：</strong>{{ detailsData?.base?.email ?? detailsData?.email ?? '—' }}</div>
-						<div class="detail-row"><strong>生日：</strong>{{ detailsData?.base?.birthday ?? detailsData?.birthday ?? '—' }}</div>
-						<div class="detail-row"><strong>性别：</strong>{{ getGenderLabel(detailsData?.base?.gender ?? detailsData?.gender) }}</div>
-						<div class="detail-row" v-if="detailsData?.studentInfo"><strong>学生学号：</strong>{{ detailsData?.studentInfo?.studentCode ?? '—' }}</div>
-						<div class="detail-row" v-if="detailsData?.studentInfo"><strong>学生学院：</strong>{{ orgMaps.college[String(detailsData?.studentInfo?.collegeId ?? detailsData?.studentInfo?.studentCollegeId)] ?? (detailsData?.studentInfo?.collegeId ?? detailsData?.studentInfo?.studentCollegeId ?? '—') }}</div>
-						<div class="detail-row" v-if="detailsData?.studentInfo"><strong>入学日期：</strong>{{ detailsData?.studentInfo?.enrollmentDate ?? '—' }}</div>
-					</el-col>
-					<el-col :span="12">
-						<div class="detail-row"><strong>组织归属：</strong>{{ formatOrgCell(detailsData?.base || detailsData || {}) }}</div>
-						<div class="detail-row" v-if="detailsData?.teacherInfo"><strong>教职工号：</strong>{{ detailsData?.teacherInfo?.teacherCode ?? '—' }}</div>
-						<div class="detail-row" v-if="detailsData?.teacherInfo"><strong>教师学院：</strong>{{ orgMaps.college[String(detailsData?.teacherInfo?.collegeId ?? detailsData?.teacherInfo?.teacherCollegeId)] ?? (detailsData?.teacherInfo?.collegeId ?? detailsData?.teacherInfo?.teacherCollegeId ?? '—') }}</div>
-						<div class="detail-row" v-if="detailsData?.adminInfo"><strong>管理员类型：</strong>{{ detailsData?.adminInfo?.adminType ?? '—' }}</div>
-						<div class="detail-row"><strong>最后登录：</strong>{{ detailsData?.base?.lastLoginTime ?? '—' }}</div>
-						<div class="detail-row"><strong>最后登录IP：</strong>{{ detailsData?.base?.lastLoginIp ?? '—' }}</div>
-						<div class="detail-row"><strong>创建时间：</strong>{{ detailsData?.base?.createTime ?? '—' }}</div>
-						<div class="detail-row"><strong>更新时间：</strong>{{ detailsData?.base?.updateTime ?? '—' }}</div>
-					</el-col>
-				</el-row>
-			</div>
-
-		</el-dialog>
 	</div>
 </template>
 
 <script lang="ts" name="systemUser" setup>
-import { assignCustomUserRoles, customUserPage, delCustomUser, getCustomUserProfile, getCustomUserRoleIds, patchCustomUserStatus } from '/@/api/admin/customUser';
+import { assignCustomUserRoles, customUserPage, delCustomUser, exportCustomUsers, getCustomUserProfile, getCustomUserRoleIds, importCustomUsers, patchCustomUserStatus } from '/@/api/admin/customUser';
 import { list as listRole } from '/@/api/admin/role';
 import { schoolOrgTree, schoolOrgGradeList } from '/@/api/admin/schoolOrgManage';
 import { BasicTableProps, useTable } from '/@/hooks/table';
@@ -288,6 +365,9 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { Session } from '/@/utils/storage';
 import { useUserInfo } from '/@/stores/userInfo';
+import type { UploadFile } from 'element-plus';
+import { UploadFilled } from '@element-plus/icons-vue';
+import { handleBlobFile } from '/@/utils/other';
 const UserForm = defineAsyncComponent(() => import('./form.vue'));
 
 const { t } = useI18n();
@@ -298,14 +378,22 @@ const { custom_user_type, custom_user_status, gender } = useDict('custom_user_ty
 /** 子路由 /admin/user/student|teacher|admin 时锁定查询的用户类型 */
 function routePathToUserScope(path: string): '' | 'student' | 'teacher' | 'admin' {
 	const p = String(path || '').split('?')[0].toLowerCase();
-	// 支持后端可能配置为 /admin/custom-user/* 或 /admin/user/* 的两种形式
-	if (p.endsWith('/admin/user/student') || p.endsWith('/admin/custom-user/student')) return 'student';
-	if (p.endsWith('/admin/user/teacher') || p.endsWith('/admin/custom-user/teacher')) return 'teacher';
-	if (p.endsWith('/admin/user/admin') || p.endsWith('/admin/custom-user/admin')) return 'admin';
+	// 支持 /admin/custom-user/* 或 /admin/user/*，并兼容后续子路径
+	if (/\/admin\/(user|custom-user)\/student(?:\/|$)/.test(p)) return 'student';
+	if (/\/admin\/(user|custom-user)\/teacher(?:\/|$)/.test(p)) return 'teacher';
+	if (/\/admin\/(user|custom-user)\/admin(?:\/|$)/.test(p)) return 'admin';
 	return '';
 }
 
 const routeScopedUserType = computed(() => routePathToUserScope(route.path));
+const showOrgSearchFilters = computed(() => {
+	const scoped = String(routeScopedUserType.value || '').toLowerCase();
+	const selected = String(state.queryForm.userType ?? '').toLowerCase();
+	const selectedIsAdmin = selected === 'admin' || selected === '3' || selected.includes('admin') || selected.includes('管理员');
+	if (scoped === 'admin') return false;
+	if (selectedIsAdmin) return false;
+	return true;
+});
 
 const userDialogRef = ref();
 const queryRef = ref();
@@ -321,6 +409,97 @@ const roleDialog = reactive({
 	selectedRoleIds: [] as string[],
 	roleOptions: [] as { label: string; value: string }[],
 });
+
+const importDialog = reactive({
+	visible: false,
+	uploading: false,
+	excelFile: null as File | null,
+	facesZipFile: null as File | null,
+	strictFaceMatch: true,
+	dryRun: false,
+});
+
+const openImportDialog = () => {
+	importDialog.visible = true;
+	importDialog.uploading = false;
+	importDialog.excelFile = null;
+	importDialog.facesZipFile = null;
+	importDialog.strictFaceMatch = true;
+	importDialog.dryRun = false;
+};
+
+const onExcelChange = (file: UploadFile) => {
+	importDialog.excelFile = (file as any)?.raw || null;
+};
+const onExcelRemove = () => {
+	importDialog.excelFile = null;
+};
+const onZipChange = (file: UploadFile) => {
+	importDialog.facesZipFile = (file as any)?.raw || null;
+};
+const onZipRemove = () => {
+	importDialog.facesZipFile = null;
+};
+
+const submitImport = async () => {
+	if (!importDialog.excelFile) {
+		useMessage().warning('请先选择 Excel（.xlsx）文件');
+		return;
+	}
+	importDialog.uploading = true;
+	try {
+		const fd = new FormData();
+		fd.append('excel', importDialog.excelFile);
+		if (importDialog.facesZipFile) fd.append('facesZip', importDialog.facesZipFile);
+		const res: any = await importCustomUsers(fd, {
+			strictFaceMatch: importDialog.strictFaceMatch,
+			dryRun: importDialog.dryRun,
+		});
+		const data = res?.data ?? res;
+		const total = data?.total ?? 0;
+		const success = data?.success ?? 0;
+		const failed = data?.failed ?? 0;
+		useMessage().success(`导入完成：共 ${total} 行，成功 ${success}，失败 ${failed}`);
+		if (failed > 0 && Array.isArray(data?.failures) && data.failures.length > 0) {
+			const lines = data.failures
+				.slice(0, 200)
+				.map((f: any) => `第 ${f?.rowNum ?? f?.row ?? '-'} 行：${f?.field ? `[${f.field}] ` : ''}${f?.reason || f?.msg || '失败'}`)
+				.join('\n');
+			useMessageBox()
+				.alert(lines, '失败明细（最多展示 200 条）', { confirmButtonText: '知道了', customClass: 'import-failures-box' })
+				.catch(() => {});
+		}
+		importDialog.visible = false;
+		getDataList(false);
+	} catch (err: any) {
+		useMessage().error(err?.msg || '导入失败');
+	} finally {
+		importDialog.uploading = false;
+	}
+};
+
+const handleExport = () => {
+	if (!selectObjs.value?.length) {
+		useMessage().warning('请先勾选需要导出的用户');
+		return;
+	}
+	const q: Record<string, any> = { ...(state.queryForm as any) };
+	// 路由场景锁定的 userType 也要带上，确保导出范围一致
+	if (routeScopedUserType.value) q.userType = routeScopedUserType.value;
+	// 优先只导出勾选的 userId（若后端未实现该参数，会自动退化为“按筛选条件导出”）
+	q.userIds = [...selectObjs.value];
+
+	const ts = new Date();
+	const yyyy = String(ts.getFullYear());
+	const mm = String(ts.getMonth() + 1).padStart(2, '0');
+	const dd = String(ts.getDate()).padStart(2, '0');
+	const scope = routeScopedUserType.value ? currentPageTypeLabel.value : '用户';
+	const fileName = `${scope}导出_${yyyy}${mm}${dd}.xlsx`;
+
+	exportCustomUsers(q)
+		.then((blob: any) => handleBlobFile(blob, fileName))
+		.catch((err: any) => useMessage().error(err?.msg || '导出失败'));
+};
 
 const orgMaps = reactive({
 	college: {} as Record<string, string>,
@@ -442,68 +621,6 @@ const toNum = (v: any): number | undefined => {
 	return Number.isFinite(n) ? n : undefined;
 };
 
-// 详情弹窗状态
-const detailsVisible = ref(false);
-const detailsLoading = ref(false);
-const detailsData = ref<any>(null);
-
-const openDetails = async (userId: string | number) => {
-	if (!userId) return;
-	detailsVisible.value = true;
-	detailsLoading.value = true;
-	detailsData.value = null;
-	try {
- 		const res: any = await getCustomUserProfile(userId);
-		detailsData.value = res?.data || null;
- 	} catch (err) {
-		// ignore; show empty
- 	} finally {
-		detailsLoading.value = false;
- 	}
-};
-
-const getUserTypeLabel = (v: any) => {
- 	// 保证 custom_user_type 可被遍历：可能为数组、对象映射或其他数据结构
- 	let list: any[] = [];
- 	if (Array.isArray(custom_user_type)) list = custom_user_type as any[];
- 	else if (custom_user_type && typeof custom_user_type === 'object') list = Object.values(custom_user_type as any);
- 	else list = [];
-
- 	const opt = list.find((o: any) => {
- 		if (o == null) return false;
- 		// 兼容不同字典结构：value/itemValue/dictValue，或直接字符串
- 		const key = String(o.value ?? o.itemValue ?? o.dictValue ?? o ?? '');
- 		return key !== '' && String(key) === String(v);
- 	});
- 	if (opt && opt.label) return opt.label;
-	// 兜底映射英文类型到中文
-	const map: Record<string, string> = { student: '学生', teacher: '教师', admin: '管理员' };
-	const s = String(v || '').toLowerCase();
-	return map[s] ?? String(v ?? '—');
-};
-
-const getGenderLabel = (v: any) => {
-	// gender 可能为数字或字符串或字典项
-	let list: any[] = [];
-	if (Array.isArray(gender)) list = gender as any[];
-	else if (gender && typeof gender === 'object') list = Object.values(gender as any);
-	else list = [];
-	const opt = list.find((o: any) => {
-		if (o == null) return false;
-		const key = String(o.value ?? o.itemValue ?? o.dictValue ?? o ?? '');
-		return key !== '' && String(key) === String(v);
-	});
-	if (opt && opt.label) return opt.label;
-	const map: Record<string, string> = { '1': '男', '2': '女', '男': '男', '女': '女', '0': '男' };
-	return map[String(v) ?? ''] ?? (v == null || v === '' ? '—' : String(v));
-};
-
-const userTypeClass = (v: any) => {
- 	const s = String(v || '').toLowerCase();
- 	if (s === 'student') return 'type-student';
- 	if (s === 'teacher') return 'type-teacher';
- 	return 'type-admin';
-};
 
 // --- 性别/状态按钮辅助值与切换函数 ---
 // 从字典中尽量找出“男/女”与“正常/禁用”的值与标签，若找不到则回退到常见默认
@@ -537,11 +654,24 @@ const toggleGender = (v: any) => {
 // 状态（正常 / 禁用）
 const normalOption = computed(() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('正') || String(o?.label || '').includes('正常') || String(o?.value) === '1'));
 const disabledOption = computed(() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('禁') || String(o?.value) === '0' || String(o?.value) === '2'));
+const warningOption = computed(
+	() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('预警') || String(o?.label || '').includes('关注') || String(o?.value) === '2')
+);
 const normalValue = computed(() => (normalOption.value ? (normalOption.value.value ?? normalOption.value) : 1));
 const disabledValue = computed(() => (disabledOption.value ? (disabledOption.value.value ?? disabledOption.value) : 0));
+const warningValue = computed(() => (warningOption.value ? (warningOption.value.value ?? warningOption.value) : 2));
 // 强制使用中文标签，避免依赖字典翻译导致显示不一致
 const normalLabel = computed(() => '正常');
 const disabledLabel = computed(() => '禁用');
+const warningLabel = computed(() => '预警');
+
+const resolveStatusMeta = (status: any): { key: 'normal' | 'disabled' | 'warning'; label: string } => {
+	const s = String(status ?? '');
+	if (s === String(normalValue.value)) return { key: 'normal', label: normalLabel.value };
+	if (s === String(disabledValue.value)) return { key: 'disabled', label: disabledLabel.value };
+	if (s === String(warningValue.value)) return { key: 'warning', label: warningLabel.value };
+	return { key: 'warning', label: warningLabel.value };
+};
 
 const toggleStatus = (v: any) => {
 	const cur = state.queryForm.status;
@@ -550,27 +680,6 @@ const toggleStatus = (v: any) => {
 	// 立即搜索以应用筛选
 	try { getDataList(); } catch { }
 };
-
-// 详情弹窗头像地址
-const detailsAvatar = computed(() => {
-	const d = detailsData.value || {};
-	return (
-		d?.base?.faceUrl || d?.faceUrl || d?.base?.avatarUrl || d?.avatarUrl || d?.studentInfo?.faceUrl || ''
-	);
-});
-
-const detailsOrg = computed(() => {
-	const d = detailsData.value || {};
-	const base = d?.base || d || {};
-	const org = formatOrgCell(base);
-	if (org && org !== '—') return org;
-	const s = d?.studentInfo || {};
-	if (s?.collegeId) return orgMaps.college[String(s.collegeId)] ?? String(s.collegeId);
-	const t = d?.teacherInfo || {};
-	const tc = t?.teacherCollegeId ?? t?.collegeId;
-	if (tc) return orgMaps.college[String(tc)] ?? String(tc);
-	return '—';
-});
 
 async function ensureDataScopeLoaded() {
 	if (dataScope.ready || dataScope.loading) return;
@@ -763,7 +872,9 @@ const pageListWithOrg = async (params: any) => {
 		workCode: p.workCode,
 	};
 	if (p.workCode) {
-		p.code = String(p.workCode).trim();
+		const codeKeyword = String(p.workCode).trim();
+		p.code = codeKeyword;
+		p.keyword = codeKeyword;
 	}
 	delete p.workCode;
 	if (p.accountOrPhone) {
@@ -788,7 +899,8 @@ const pageListWithOrg = async (params: any) => {
 		(selectedCollege != null && selectedCollege !== '') ||
 		(selectedMajor != null && selectedMajor !== '') ||
 		(selectedClass != null && selectedClass !== '');
-	const needFrontFilter = needOrgFilter || dataScope.enabled;
+	const needWorkCodeFilter = !!String(extraFilters.workCode || '').trim();
+	const needFrontFilter = needOrgFilter || dataScope.enabled || needWorkCodeFilter;
 
 	let res: any;
 	if (needFrontFilter) {
@@ -1037,6 +1149,21 @@ const changeStatus = async (row: any) => {
 	}
 };
 
+const tableRowClassName = ({ row }: { row: any }) => {
+	const g = String(row?.gender ?? '').trim().toLowerCase();
+	if (g === '2' || g === '女' || g === 'female' || g === 'f') return 'custom-user-row-female';
+	if (g === '1' || g === '0' || g === '男' || g === 'male' || g === 'm') return 'custom-user-row-male';
+	return '';
+};
+
+const currentPageTypeLabel = computed(() => {
+	const scoped = String(routeScopedUserType.value || '').toLowerCase();
+	if (scoped === 'student') return '学生';
+	if (scoped === 'teacher') return '教师';
+	if (scoped === 'admin') return '管理员';
+	return '用户管理';
+});
+
 </script>
 
 <style scoped>
@@ -1048,22 +1175,14 @@ const changeStatus = async (row: any) => {
 	/* 状态与类型样式 */
 	.status-tag {
 		display: inline-block;
-		padding: 2px 8px;
+		padding: 2px 9px;
 		border-radius: 12px;
 		font-size: 12px;
-		color: #fff;
+		border: 1px solid transparent;
 	}
-	.status-normal { background: #28a745; } /* 绿色-正常 */
-	.status-disabled { background: #e55353; } /* 红色-禁用 */
-
-	.type-tag { display:inline-block; padding:2px 8px; border-radius:10px; color:#fff; font-size:12px }
-	.type-student { background: #2d8cf0 } /* 学生-蓝 */
-	.type-teacher { background: #ff8c42 } /* 教师-橙 */
-	.type-admin { background: #7c4dff } /* 管理员-紫 */
-
-	/* 详情弹窗 */
-	.detail-row { margin: 6px 0; }
-	.detail-json { max-height: 220px; overflow: auto; background:#f7f7f7; padding:10px; border-radius:4px; margin-top:12px }
+	.status-normal { color: #2e7d32; background: #e8f5e9; border-color: #c8e6c9; } /* 柔薄荷绿 */
+	.status-disabled { color: #c62828; background: #ffebee; border-color: #ffcdd2; } /* 柔珊瑚粉 */
+	.status-warning { color: #e1822f; background: #fff3e0; border-color: #ffe0b2; } /* 预警/关注 */
 
 	/* 按钮样式增强 */
 	.el-table .el-button {
@@ -1087,18 +1206,238 @@ const changeStatus = async (row: any) => {
 	.action-btns .el-button[type='danger'] { padding: 6px 12px }
 
 	/* 搜索区样式 */
-	.search-block { border: 1px solid #f0f0f0; padding: 12px; border-radius: 8px; margin-bottom: 12px; background: #fff }
+	.search-block {
+		border: 1px solid #f3e6ca;
+		padding: 14px 14px 10px;
+		border-radius: 10px;
+		margin-bottom: 12px;
+		background: linear-gradient(180deg, #fffef9 0%, #fffbf3 100%);
+		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+	}
+	.result-block {
+		border: 1px solid #f2e7ce;
+		border-radius: 10px;
+		padding: 0;
+		background: #fffcf5;
+		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+		overflow: hidden;
+	}
+	.middle-block {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: nowrap;
+		gap: 12px;
+		margin-bottom: 10px;
+		padding: 8px 12px;
+		border: 1px solid #f2e7ce;
+		border-radius: 10px;
+		background: #fffdf6;
+		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+	}
+	.middle-actions {
+		display: inline-flex;
+		align-items: center;
+		flex: 0 0 auto;
+		white-space: nowrap;
+	}
+	.import-btn-soft {
+		border-color: rgba(77, 150, 255, 0.35);
+		color: #2d7cff;
+		background: rgba(77, 150, 255, 0.06);
+	}
+	.import-btn-soft:hover,
+	.import-btn-soft:focus {
+		background: rgba(77, 150, 255, 0.12);
+		border-color: rgba(77, 150, 255, 0.55);
+	}
+	.export-btn-soft {
+		border-color: rgba(120, 120, 120, 0.25);
+		color: #4a4a4a;
+		background: rgba(120, 120, 120, 0.06);
+	}
+	.export-btn-soft:hover,
+	.export-btn-soft:focus {
+		background: rgba(120, 120, 120, 0.12);
+		border-color: rgba(120, 120, 120, 0.35);
+	}
+
+	.import-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 14px;
+	}
+	.import-section-title {
+		font-size: 14px;
+		font-weight: 700;
+		color: #2b2b2b;
+		margin-bottom: 8px;
+	}
+	.import-switches {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 10px;
+	}
+	.import-switch-label {
+		font-size: 12px;
+		color: #666;
+	}
+	.import-divider {
+		margin: 16px 0 10px;
+	}
+	.import-tips {
+		background: linear-gradient(180deg, rgba(250, 252, 255, 0.9), rgba(248, 250, 255, 0.9));
+		border: 1px solid rgba(77, 150, 255, 0.18);
+		border-radius: 10px;
+		padding: 12px 14px;
+	}
+	.tip-title {
+		font-weight: 700;
+		color: #2b2b2b;
+		margin: 6px 0;
+	}
+	.tip-line {
+		font-size: 12px;
+		color: #555;
+		line-height: 1.7;
+		white-space: pre-wrap;
+	}
+	.mt10 {
+		margin-top: 10px;
+	}
+
+	:deep(.import-failures-box .el-message-box__message) {
+		white-space: pre-wrap;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+		font-size: 12px;
+		line-height: 1.6;
+	}
+	.result-type-tip {
+		display: inline-flex;
+		align-items: center;
+		flex: 0 0 auto;
+		padding: 6px 12px;
+		border-radius: 6px;
+		font-size: 14px;
+		font-weight: 600;
+		color: #9b7241;
+		background: #fff7e8;
+		border: 1px solid #f2e2bf;
+	}
+	.result-block :deep(.el-table) {
+		width: 100%;
+		background: #fffcf5;
+	}
+	.result-block :deep(.el-table__inner-wrapper)::before {
+		height: 0;
+	}
+	.result-block :deep(.el-table th.el-table__cell) {
+		background: #fff8ea;
+	}
+	.result-pagination {
+		padding: 12px;
+		background: #fffcf5;
+	}
+	.search-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
 	.search-form .el-form-item { margin-right: 12px }
-	.search-toolbar { display: flex; align-items: center; justify-content: space-between }
+	.search-form :deep(.el-form-item__content) {
+		min-height: 32px;
+		display: inline-flex;
+		align-items: center;
+	}
+	.search-form .query-actions-row {
+		display: flex;
+		margin-left: auto;
+		flex: 0 0 auto;
+		white-space: nowrap;
+		gap: 10px;
+	}
+	.query-btn-soft {
+		background: linear-gradient(180deg, #6f95ea, #5f86df);
+		border: 1px solid #5f86df;
+		color: #f7fbff;
+		box-shadow: 0 3px 10px rgba(95, 134, 223, 0.24);
+	}
+	.query-btn-soft:hover,
+	.query-btn-soft:focus {
+		background: linear-gradient(180deg, #7ea1ef, #6d93e6);
+		border-color: #6d93e6;
+		color: #ffffff;
+	}
+	.reset-btn-soft {
+		border-color: #cfdaef;
+		color: #4a6282;
+		background: #f5f9ff;
+	}
+	.reset-btn-soft:hover,
+	.reset-btn-soft:focus {
+		border-color: #bfd0ef;
+		color: #3f5978;
+		background: #edf4ff;
+	}
+	.add-btn-soft {
+		background: linear-gradient(180deg, #87a8ee, #789ae6);
+		border: 1px solid #789ae6;
+		color: #f8fbff;
+		box-shadow: 0 3px 10px rgba(120, 154, 230, 0.22);
+	}
+	.add-btn-soft:hover,
+	.add-btn-soft:focus {
+		background: linear-gradient(180deg, #94b2f1, #84a6ea);
+		border-color: #84a6ea;
+		color: #ffffff;
+	}
 	.radio-group .el-radio-button { margin-right: 6px }
+	.query-input-account { width: 180px; }
+	.query-input-code { width: 130px; }
+	.query-input-name { width: 120px; }
+	.query-input-nickname { width: 110px; }
+	.query-input-college { width: 150px; }
+	.query-input-major { width: 150px; }
+	.query-input-class { width: 150px; }
 
 	/* 操作按钮 2x2 网格 */
 	.action-grid { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; align-items: center }
 	.action-grid > div { display: flex }
-	.action-grid .el-button { min-width: 88px; display: inline-flex; align-items: center; justify-content: center }
+	.action-grid .el-button {
+		min-width: 86px;
+		padding-left: 8px;
+		padding-right: 8px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.result-block :deep(.el-table th.el-table__cell),
+	.result-block :deep(.el-table td.el-table__cell),
+	.result-block :deep(.el-table .cell) {
+		font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+	}
+	.result-block :deep(.el-table .el-table__cell) {
+		padding-top: 11px;
+		padding-bottom: 11px;
+	}
+	.result-block :deep(.el-table__body tr:nth-child(2n) td.el-table__cell) {
+		background: #f5f5f5;
+	}
+	.result-block :deep(.el-table__body tr:hover > td.el-table__cell) {
+		background: #f7fbff !important;
+	}
+	.org-cell-text {
+		font-family: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+		letter-spacing: 0.2px;
+	}
+	.result-block :deep(.el-table th.el-table__cell) {
+		font-weight: 600;
+	}
 
 	/* 性别按钮样式 */
-	.gender-buttons { display:flex; gap:8px }
+	.gender-buttons { display:flex; gap:8px; height:32px; align-items:center }
 	.gender-btn { border:1px solid #e6e6e6; background:#fff; padding:4px 10px; border-radius:6px; cursor:pointer; color:#333 }
 	.gender-btn.male { color: #2d8cf0 }
 	.gender-btn.female { color: #ff6fa6 }
@@ -1106,23 +1445,18 @@ const changeStatus = async (row: any) => {
 	.gender-btn.active.female { background:#ff6fa6; color:#fff; border-color:transparent }
 
 	/* 状态点击切换 */
-	.status-toggle { display:flex; gap:10px; align-items:center }
+	.status-toggle { display:flex; gap:10px; align-items:center; height:32px }
 	.status-btn { display:flex; align-items:center; gap:8px; border:0; background:transparent; padding:4px 6px; cursor:pointer }
 	.status-btn .dot { width:14px; height:14px; border-radius:50%; border:1px solid #ccc; display:inline-block }
-	.dot-active-normal { background: #28a745; border-color: #28a745 }
-	.dot-active-disabled { background: #e55353; border-color: #e55353 }
+	.dot-active-normal { background: #81c784; border-color: #81c784 }
+	.dot-active-disabled { background: #ef9a9a; border-color: #ef9a9a }
+	.dot-active-warning { background: #ffb74d; border-color: #ffb74d }
 	.status-label { font-size:13px; color:#333 }
 
-	/* 详情弹窗 */
-	.detail-loading { display:flex; align-items:center; justify-content:center; min-height:160px }
-	.spinner { width:36px; height:36px; border-radius:50%; border:4px solid rgba(0,0,0,0.08); border-top-color:#2d8cf0; animation: spin 1s linear infinite }
-	@keyframes spin { to { transform: rotate(360deg) } }
-	.detail-wrap { padding: 6px 2px }
-	.detail-top { display:flex; gap:12px; align-items:center; margin-bottom:12px }
-	.detail-avatar { width:84px; height:84px; border-radius:8px; background:#f5f5f5 }
-	.detail-meta { display:flex; flex-direction:column }
-	.detail-name { font-size:18px; font-weight:600 }
-	.detail-sub { color:#666; margin-top:6px }
-	.detail-type-status { margin-top:8px; display:flex; gap:8px; align-items:center }
-	.detail-grid .detail-row { margin-bottom:8px }
+	:deep(.el-table .custom-user-row-male td.el-table__cell) {
+		background: #f9fcff !important;
+	}
+	:deep(.el-table .custom-user-row-female td.el-table__cell) {
+		background: #fffafc !important;
+	}
 </style>

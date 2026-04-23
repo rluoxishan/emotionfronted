@@ -1,7 +1,106 @@
 <template>
 	<div class="system-user-dialog-container">
-		<el-dialog :close-on-click-modal="false" :title="dataForm.id ? $t('common.editBtn') : $t('common.addBtn')" draggable v-model="visible" width="800px">
-			<el-form :model="dataForm" :rules="dataRules" label-width="100px" ref="dataFormRef" v-loading="loading">
+		<el-dialog :close-on-click-modal="false" :title="dialogTitle" draggable v-model="visible" width="800px" class="user-detail-dialog">
+			<div v-if="isViewMode" v-loading="loading" class="detail-wrap">
+				<div class="detail-top">
+					<el-image v-if="viewAvatar" :src="viewAvatar" fit="cover" class="form-avatar" />
+					<div v-else class="no-face-box">暂无人脸信息</div>
+					<div class="detail-meta">
+						<div class="detail-name">
+							{{ dataForm.realName || '—' }}
+							<span class="detail-identity">（{{ getUserTypeLabel(dataForm.userType) }}身份）</span>
+						</div>
+						<div class="detail-sub">
+							{{ $t('customUser.loginAccount') }}：{{ dataForm.loginAccount || '—' }}
+							<span :class="['detail-account-status', accountStatusClass]">（账号{{ getStatusLabel(dataForm.status) }}）</span>
+						</div>
+					</div>
+				</div>
+				<div class="detail-block">
+					<div class="section-title">基础信息</div>
+					<el-row :gutter="12">
+						<el-col :span="12">
+							<div class="detail-row"><strong>真实姓名：</strong>{{ dataForm.realName || '—' }}</div>
+						</el-col>
+						<el-col :span="12">
+							<div class="detail-row"><strong>性别：</strong>{{ getGenderLabel(dataForm.gender) }}</div>
+						</el-col>
+					</el-row>
+					<el-row :gutter="12">
+						<el-col :span="12">
+							<div class="detail-row"><strong>昵称：</strong>{{ dataForm.nickname || '—' }}</div>
+						</el-col>
+						<el-col :span="12">
+							<div class="detail-row"><strong>生日：</strong>{{ dataForm.birthday || '—' }}</div>
+						</el-col>
+					</el-row>
+				</div>
+
+				<div class="detail-block">
+					<div class="section-title">扩展信息</div>
+					<el-row :gutter="12">
+						<el-col :span="12">
+							<div class="detail-row"><strong>邮箱：</strong>{{ dataForm.email || '—' }}</div>
+						</el-col>
+						<el-col :span="12">
+							<div class="detail-row"><strong>最后登录：</strong>{{ profileData?.base?.lastLoginTime ?? '—' }}</div>
+							<div class="detail-row"><strong>最后登录IP：</strong>{{ profileData?.base?.lastLoginIp ?? '—' }}</div>
+							<div class="detail-row"><strong>创建时间：</strong>{{ profileData?.base?.createTime ?? '—' }}</div>
+							<div class="detail-row"><strong>更新时间：</strong>{{ profileData?.base?.updateTime ?? '—' }}</div>
+						</el-col>
+					</el-row>
+				</div>
+
+				<template v-if="dataForm.userType === 'student'">
+					<div class="detail-block">
+						<div class="section-title">{{ $t('customUser.sectionStudent') }}</div>
+						<el-row :gutter="12">
+							<el-col :span="12">
+								<div class="detail-row"><strong>学生学号：</strong>{{ dataForm.studentCode || '—' }}</div>
+								<div class="detail-row"><strong>学院：</strong>{{ collegeLabel(dataForm.collegeId) }}</div>
+								<div class="detail-row"><strong>专业：</strong>{{ majorLabel(dataForm.majorId) }}</div>
+							</el-col>
+							<el-col :span="12">
+								<div class="detail-row"><strong>年级：</strong>{{ gradeLabel(dataForm.gradeId) }}</div>
+								<div class="detail-row"><strong>班级：</strong>{{ classLabel(dataForm.classId) }}</div>
+								<div class="detail-row"><strong>入学日期：</strong>{{ dataForm.enrollmentDate || '—' }}</div>
+							</el-col>
+						</el-row>
+					</div>
+				</template>
+
+				<template v-if="dataForm.userType === 'teacher'">
+					<div class="detail-block">
+						<div class="section-title">{{ $t('customUser.sectionTeacher') }}</div>
+						<el-row :gutter="12">
+							<el-col :span="12">
+								<div class="detail-row"><strong>教职工号：</strong>{{ dataForm.teacherCode || '—' }}</div>
+							</el-col>
+							<el-col :span="12">
+								<div class="detail-row"><strong>教师学院：</strong>{{ collegeLabel(dataForm.teacherCollegeId) }}</div>
+								<div class="detail-row"><strong>职称：</strong>{{ teacherTitleLabel(dataForm.position) }}</div>
+							</el-col>
+						</el-row>
+					</div>
+				</template>
+
+				<template v-if="dataForm.userType === 'admin'">
+					<div class="detail-block">
+						<div class="section-title">{{ $t('customUser.sectionAdmin') }}</div>
+						<el-row :gutter="12">
+							<el-col :span="12">
+								<div class="detail-row"><strong>管理员工号：</strong>{{ dataForm.teacherCode || '—' }}</div>
+								<div class="detail-row"><strong>管理员类型：</strong>{{ adminTypeLabel(dataForm.adminType) }}</div>
+							</el-col>
+							<el-col :span="12">
+								<div class="detail-row"><strong>管理范围：</strong>{{ dataForm.manageScope || '—' }}</div>
+							</el-col>
+						</el-row>
+					</div>
+				</template>
+			</div>
+
+			<el-form v-else :model="dataForm" :rules="dataRules" label-width="100px" ref="dataFormRef" v-loading="loading">
 				<el-row :gutter="20">
 					<el-col :span="24" class="mb16">
 						<el-form-item :label="$t('customUser.userType')" prop="userType">
@@ -12,23 +111,25 @@
 							</el-radio-group>
 						</el-form-item>
 					</el-col>
-					<!-- 头像预览与修改（不改变其他表单字段，仅提供本地预览并设置 avatarUrl） -->
+					<!-- 头像预览与修改（人脸展示优先使用 faceUrl，兼容 avatarUrl） -->
 					<el-col :span="24" class="mb16">
 						<div style="display:flex;align-items:center;gap:12px">
-							<el-image v-if="dataForm.avatarUrl || dataForm.faceUrl" :src="dataForm.avatarUrl || dataForm.faceUrl" fit="cover" class="form-avatar" style="width:84px;height:84px;border-radius:6px" />
+							<el-image
+								v-if="localFacePreview || dataForm.faceUrl || dataForm.avatarUrl"
+								:src="localFacePreview || dataForm.faceUrl || dataForm.avatarUrl"
+								fit="cover"
+								class="form-avatar"
+								style="width:84px;height:84px;border-radius:6px"
+							/>
+							<div v-else class="no-face-box">暂无人脸信息</div>
 							<div>
-								<el-button size="small" @click="triggerAvatarInput">修改头像</el-button>
+								<el-button type="primary" class="face-action-btn" :loading="faceUploading" :disabled="faceUploading" @click="triggerAvatarInput">上传人脸信息</el-button>
 								<div class="mt6 text-muted">（选择本地图片仅用于预览，保存后需后端上传）</div>
 							</div>
 							<input ref="avatarInput" type="file" accept="image/*" style="display:none" @change="onAvatarSelected" />
 						</div>
 					</el-col>
-					<el-col v-if="dataForm.id" :span="12" class="mb16">
-						<el-form-item :label="$t('customUser.loginAccount')">
-							<el-input v-model="dataForm.loginAccount" disabled />
-						</el-form-item>
-					</el-col>
-					<el-col :span="dataForm.id ? 12 : 24" class="mb16">
+					<el-col v-if="!dataForm.id" :span="24" class="mb16">
 						<el-form-item :label="$t('sysuser.password')" prop="password">
 							<el-input
 								v-model="dataForm.password"
@@ -39,14 +140,23 @@
 							/>
 						</el-form-item>
 					</el-col>
+
+					<el-col :span="24" class="section-gap">
+						<div class="section-title">基础信息</div>
+					</el-col>
 					<el-col :span="12" class="mb16">
-						<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
-							<el-input v-model="dataForm.nickname" clearable />
+						<el-form-item :label="dataForm.id ? $t('customUser.accountOrPhone') : $t('customUser.phoneAsLogin')" prop="phone">
+							<el-input v-model="dataForm.phone" clearable :placeholder="$t('customUser.phoneInputTip')" />
 						</el-form-item>
 					</el-col>
 					<el-col :span="12" class="mb16">
 						<el-form-item :label="$t('customUser.realName')" prop="realName">
 							<el-input v-model="dataForm.realName" clearable />
+						</el-form-item>
+					</el-col>
+					<el-col :span="12" class="mb16">
+						<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
+							<el-input v-model="dataForm.nickname" clearable />
 						</el-form-item>
 					</el-col>
 					<el-col :span="12" class="mb16">
@@ -56,19 +166,13 @@
 							</el-select>
 						</el-form-item>
 					</el-col>
-					<el-col :span="12" class="mb16">
-						<el-form-item :label="dataForm.id ? $t('sysuser.phone') : $t('customUser.phoneAsLogin')" prop="phone">
-							<el-input v-model="dataForm.phone" clearable :placeholder="$t('customUser.phoneInputTip')" />
-						</el-form-item>
+
+					<el-col :span="24" class="section-gap">
+						<div class="section-title">扩展信息</div>
 					</el-col>
 					<el-col :span="12" class="mb16">
 						<el-form-item :label="$t('sysuser.email')" prop="email">
 							<el-input v-model="dataForm.email" clearable />
-						</el-form-item>
-					</el-col>
-					<el-col :span="12" class="mb16">
-						<el-form-item :label="$t('customUser.avatarUrl')" prop="avatarUrl">
-							<el-input v-model="dataForm.avatarUrl" clearable />
 						</el-form-item>
 					</el-col>
 					<el-col :span="12" class="mb16">
@@ -86,11 +190,17 @@
 				</el-row>
 
 				<template v-if="dataForm.userType === 'student'">
-					<el-divider content-position="left">{{ $t('customUser.sectionStudent') }}</el-divider>
+					<div class="section-title">{{ $t('customUser.sectionStudent') }}</div>
 					<el-row :gutter="20">
 						<el-col :span="12" class="mb16">
 							<el-form-item :label="$t('customUser.studentCode')" prop="studentCode">
-								<el-input v-model="dataForm.studentCode" clearable />
+								<el-input
+									v-model="dataForm.studentCode"
+									:disabled="!dataForm.id"
+									:placeholder="!dataForm.id ? '后端自动生成（可选）' : ''"
+									:class="{ 'auto-gray-input': !dataForm.id }"
+									clearable
+								/>
 							</el-form-item>
 						</el-col>
 						<el-col :span="12" class="mb16">
@@ -180,11 +290,17 @@
 				</template>
 
 				<template v-if="dataForm.userType === 'teacher'">
-					<el-divider content-position="left">{{ $t('customUser.sectionTeacher') }}</el-divider>
+					<div class="section-title">{{ $t('customUser.sectionTeacher') }}</div>
 					<el-row :gutter="20">
 						<el-col :span="12" class="mb16">
 							<el-form-item :label="$t('customUser.teacherCode')" prop="teacherCode">
-								<el-input v-model="dataForm.teacherCode" clearable />
+								<el-input
+									v-model="dataForm.teacherCode"
+									:disabled="!dataForm.id"
+									:placeholder="!dataForm.id ? '后端自动生成（可选）' : ''"
+									:class="{ 'auto-gray-input': !dataForm.id }"
+									clearable
+								/>
 							</el-form-item>
 						</el-col>
 						<el-col :span="12" class="mb16">
@@ -215,17 +331,23 @@
 				</template>
 
 				<template v-if="dataForm.userType === 'admin'">
-					<el-divider content-position="left">{{ $t('customUser.sectionAdmin') }}</el-divider>
+					<div class="section-title">{{ $t('customUser.sectionAdmin') }}</div>
 					<el-row :gutter="20">
 						<el-col :span="12" class="mb16">
 							<el-form-item :label="$t('customUser.adminEmployeeCode')" prop="teacherCode">
-								<el-input v-model="dataForm.teacherCode" clearable />
+								<el-input
+									v-model="dataForm.teacherCode"
+									:disabled="!dataForm.id"
+									:placeholder="!dataForm.id ? '后端自动生成（可选）' : ''"
+									:class="{ 'auto-gray-input': !dataForm.id }"
+									clearable
+								/>
 							</el-form-item>
 						</el-col>
 						<el-col :span="12" class="mb16">
 							<el-form-item :label="$t('customUser.adminType')" prop="adminType">
 								<el-select v-model="dataForm.adminType" class="w100" clearable>
-									<el-option v-for="item in custom_user_type" :key="item.value" :label="item.label" :value="Number(item.value)" />
+									<el-option v-for="item in adminTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
 								</el-select>
 							</el-form-item>
 						</el-col>
@@ -239,11 +361,14 @@
 			</el-form>
 			<template #footer>
 				<span class="dialog-footer">
-					<el-button @click="visible = false">{{ $t('common.cancelButtonText') }}</el-button>
-					<el-button v-if="dataForm.id" v-auth="'custom_user_edit'" plain type="warning" :disabled="loading" @click="handleResetPwd">
+					<el-button @click="handleCancel">返回</el-button>
+					<el-button v-if="isViewMode && dataForm.id" v-auth="'custom_user_edit'" type="primary" :disabled="loading" @click="switchToEdit">
+						编辑
+					</el-button>
+					<el-button v-if="!isViewMode && dataForm.id" v-auth="'custom_user_edit'" plain type="warning" :disabled="loading" @click="handleResetPwd">
 						{{ $t('customUser.resetPwd') }}
 					</el-button>
-					<el-button type="primary" :disabled="loading" @click="onSubmit">{{ $t('common.confirmButtonText') }}</el-button>
+					<el-button v-if="!isViewMode" type="primary" :disabled="loading" @click="onSubmit">{{ $t('common.confirmButtonText') }}</el-button>
 				</span>
 			</template>
 		</el-dialog>
@@ -260,6 +385,7 @@ import { useMessage } from '/@/hooks/message';
 import { rule } from '/@/utils/validate';
 import { ElMessageBox } from 'element-plus';
 import type { FormRules } from 'element-plus';
+import request from '/@/utils/request';
 
 const { t } = useI18n();
 const emit = defineEmits(['refresh']);
@@ -321,6 +447,11 @@ const { gender, custom_user_status, custom_user_type, teacher_title } = useDict(
 const dataFormRef = ref();
 const visible = ref(false);
 const loading = ref(false);
+const faceUploading = ref(false);
+const mode = ref<'view' | 'edit'>('edit');
+const profileData = ref<any>(null);
+const isViewMode = computed(() => mode.value === 'view');
+const localFacePreview = ref('');
 // 头像文件输入与处理（用于本地预览）
 const avatarInput = ref<HTMLInputElement | null>(null);
 const triggerAvatarInput = () => {
@@ -331,12 +462,47 @@ const triggerAvatarInput = () => {
 const onAvatarSelected = (e: Event) => {
 	const f = (e.target as HTMLInputElement).files?.[0];
 	if (!f) return;
+	if (faceUploading.value) return;
+	const inputEl = e.target as HTMLInputElement;
 	const reader = new FileReader();
 	reader.onload = () => {
-		// 将 preview data URL 放入 avatarUrl 字段做预览，实际保存时后端上传逻辑可再补充
-		(dataForm as any).avatarUrl = String(reader.result || '');
+		// 本地只做预览，不直接写入数据库字段，避免把 base64 超长串提交到 avatar_url/face_url
+		localFacePreview.value = String(reader.result || '');
 	};
 	reader.readAsDataURL(f);
+	uploadFaceFile(f)
+		.finally(() => {
+			// 允许重复选择同一文件时仍触发 change
+			inputEl.value = '';
+		});
+};
+
+const uploadFaceFile = async (file: File) => {
+	faceUploading.value = true;
+	try {
+		const fd = new FormData();
+		fd.append('file', file);
+		const res: any = await request({
+			url: '/admin/sys-file/upload',
+			method: 'post',
+			params: { folder: 'face_source' },
+			data: fd,
+			headers: { 'Content-Type': 'multipart/form-data' },
+		});
+		const url = String(res?.data?.url || '').trim();
+		if (!url) {
+			useMessage().error('上传成功但未返回人脸URL');
+			return;
+		}
+		dataForm.faceUrl = url;
+		// 兼容仍依赖 avatarUrl 的回显或历史逻辑
+		dataForm.avatarUrl = url;
+		useMessage().success('人脸信息上传成功');
+	} catch (err: any) {
+		useMessage().error(err?.msg || err?.message || '上传人脸信息失败');
+	} finally {
+		faceUploading.value = false;
+	}
 };
 
 const collegeOptions = ref<{ label: string; value: number }[]>([]);
@@ -462,6 +628,84 @@ const toNumOrUndef = (v: any): number | undefined => {
 	return Number.isFinite(n) ? n : undefined;
 };
 
+const normalizeDateText = (v: any): string | undefined => {
+	if (v == null || v === '') return undefined;
+	const s = String(v).trim();
+	if (!s) return undefined;
+	// date-picker 的 value-format 为 YYYY-MM-DD，后端若返回 datetime 需截断日期部分
+	const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+	return m ? m[1] : s;
+};
+
+const dictLabelByValue = (source: any, value: any, fallback = '—') => {
+	if (value == null || value === '') return fallback;
+	const arr = Array.isArray(source) ? source : Object.values(source || {});
+	const val = String(value).trim().toLowerCase();
+	const hit = arr.find((o: any) => {
+		const cands = [o?.value, o?.itemValue, o?.dictValue, o?.val, o]
+			.filter((x) => x !== undefined && x !== null)
+			.map((x) => String(x).trim().toLowerCase());
+		return cands.includes(val);
+	});
+	return hit?.label ?? String(value);
+};
+const getGenderLabel = (v: any) => {
+	const m: Record<string, string> = { '1': '男', '0': '男', male: '男', m: '男', '2': '女', female: '女', f: '女', 男: '男', 女: '女' };
+	const key = String(v ?? '').trim().toLowerCase();
+	if (m[key]) return m[key];
+	return dictLabelByValue(gender, v, '—');
+};
+const getUserTypeLabel = (v: any) => {
+	const key = String(v ?? '').trim().toLowerCase();
+	if (key === 'student') return '学生';
+	if (key === 'teacher') return '教师';
+	if (key === 'admin' || key === 'administrator') return '管理员';
+	const byDict = dictLabelByValue(custom_user_type, v, '');
+	return byDict || '—';
+};
+const getStatusLabel = (v: any) => {
+	const key = String(v ?? '').trim();
+	if (key === '1') return '正常';
+	if (key === '0' || key === '2') return '禁用';
+	const hit = dictLabelByValue(custom_user_status, v, '');
+	if (hit && hit !== key) return hit;
+	return '—';
+};
+const collegeLabel = (id: number | undefined) => treeCollege.value.find((o) => o.value === id)?.label ?? (id == null ? '—' : String(id));
+const majorLabel = (id: number | undefined) => treeMajorAll.value.find((o) => o.value === id)?.label ?? (id == null ? '—' : String(id));
+const gradeLabel = (id: number | undefined) => treeGradeAll.value.find((o) => o.value === id)?.label ?? (id == null ? '—' : String(id));
+const classLabel = (id: number | undefined) => treeClassAll.value.find((o) => o.value === id)?.label ?? (id == null ? '—' : String(id));
+const teacherTitleLabel = (v: any) => dictLabelByValue(teacher_title, v, '—');
+const adminTypeOptions = computed(() => [
+	{ value: 1, label: '一级管理员' },
+	{ value: 2, label: '二级管理员' },
+	{ value: 3, label: '三级管理员' },
+]);
+const adminTypeLabel = (v: any) => {
+	const n = Number(v);
+	const hit = adminTypeOptions.value.find((o) => o.value === n);
+	return hit?.label ?? (v == null || v === '' ? '—' : String(v));
+};
+const viewAvatar = computed(() => {
+	const d = profileData.value || {};
+	return d?.base?.faceUrl || d?.faceUrl || d?.base?.avatarUrl || d?.avatarUrl || '';
+});
+const normalizedUrl = (v: any): string => {
+	const s = String(v ?? '').trim();
+	if (!s || s.startsWith('data:')) return '';
+	return s;
+};
+const dialogTitle = computed(() => {
+	if (isViewMode.value) return '用户详情';
+	return dataForm.id ? '编辑' : t('common.addBtn');
+});
+const accountStatusClass = computed(() => {
+	const key = String(dataForm.status ?? '').trim();
+	if (key === '1') return 'is-normal';
+	if (key === '0' || key === '2') return 'is-disabled';
+	return '';
+});
+
 const remoteCollege = async (query: string) => {
 	collegeLoading.value = true;
 	try {
@@ -540,6 +784,7 @@ const emptyForm = () => ({
 	phone: '',
 	email: '',
 	avatarUrl: '',
+	faceUrl: '',
 	birthday: '' as string | undefined,
 	userType: 'student' as 'student' | 'teacher' | 'admin',
 	status: 1 as number,
@@ -601,6 +846,7 @@ const dataRules = computed<FormRules>(() => {
 
 const resetForm = () => {
 	Object.assign(dataForm, emptyForm());
+	localFacePreview.value = '';
 };
 
 const clearOrgOptions = () => {
@@ -625,6 +871,10 @@ const onUserTypeChange = () => {
 	dataForm.adminType = undefined;
 	dataForm.manageScope = '';
 	clearOrgOptions();
+	// 新增管理员时默认一级
+	if (!dataForm.id && dataForm.userType === 'admin') {
+		dataForm.adminType = 1;
+	}
 };
 
 const hydrateOrgSelectLabels = async () => {
@@ -680,8 +930,10 @@ const mapProfileToForm = (p: any) => {
 	dataForm.gender = b.gender;
 	dataForm.phone = b.phone ?? '';
 	dataForm.email = b.email ?? '';
+	dataForm.faceUrl = b.faceUrl ?? p.faceUrl ?? '';
 	dataForm.avatarUrl = b.avatarUrl ?? '';
-	dataForm.birthday = b.birthday ?? '';
+	if (!dataForm.faceUrl && dataForm.avatarUrl) dataForm.faceUrl = dataForm.avatarUrl;
+	dataForm.birthday = normalizeDateText(b.birthday ?? p.birthday ?? p.studentInfo?.birthday ?? p.teacherInfo?.birthday);
 	dataForm.userType = b.userType;
 	dataForm.status = b.status;
 	dataForm.password = '******';
@@ -695,7 +947,7 @@ const mapProfileToForm = (p: any) => {
 		dataForm.gradeId = toNumOrUndef(s.gradeId);
 		dataForm.classId = toNumOrUndef(s.classId);
 		dataForm.advisorId = toNumOrUndef(s.advisorId);
-		dataForm.enrollmentDate = s.enrollmentDate ?? '';
+		dataForm.enrollmentDate = normalizeDateText(s.enrollmentDate);
 	}
 	const te = p.teacherInfo;
 	if (te) {
@@ -714,6 +966,14 @@ const mapProfileToForm = (p: any) => {
 };
 
 const buildCreateBody = () => {
+	const genAutoCode = (prefix: 'S' | 'T') => {
+		const year = String(new Date().getFullYear());
+		const seq = String(Date.now()).slice(-6);
+		return `${prefix}${year}${seq}`;
+	};
+	const finalStudentCode = String(dataForm.studentCode || '').trim() || genAutoCode('S');
+	const finalTeacherCode = String(dataForm.teacherCode || '').trim() || genAutoCode('T');
+
 	const o: Record<string, any> = {
 		loginAccount: dataForm.phone,
 		password: dataForm.password,
@@ -722,14 +982,15 @@ const buildCreateBody = () => {
 		gender: dataForm.gender,
 		phone: dataForm.phone,
 		email: dataForm.email,
-		avatarUrl: dataForm.avatarUrl || '',
+		avatarUrl: normalizedUrl(dataForm.avatarUrl),
+		faceUrl: normalizedUrl(dataForm.faceUrl) || normalizedUrl(dataForm.avatarUrl),
 		birthday: dataForm.birthday || null,
 		userType: dataForm.userType,
 		status: dataForm.status,
 	};
 	if (dataForm.userType === 'student') {
 		Object.assign(o, {
-			studentCode: dataForm.studentCode || null,
+			studentCode: finalStudentCode,
 			collegeId: dataForm.collegeId ?? null,
 			majorId: dataForm.majorId ?? null,
 			gradeId: dataForm.gradeId ?? null,
@@ -743,7 +1004,7 @@ const buildCreateBody = () => {
 		});
 	} else if (dataForm.userType === 'teacher') {
 		Object.assign(o, {
-			teacherCode: dataForm.teacherCode || null,
+			teacherCode: finalTeacherCode,
 			teacherCollegeId: dataForm.teacherCollegeId ?? null,
 			collegeId: dataForm.teacherCollegeId ?? null,
 			position: dataForm.position || null,
@@ -760,7 +1021,7 @@ const buildCreateBody = () => {
 		Object.assign(o, {
 			adminType: dataForm.adminType ?? null,
 			manageScope: dataForm.manageScope || null,
-			teacherCode: dataForm.teacherCode || null,
+			teacherCode: finalTeacherCode,
 			studentCode: null,
 			collegeId: null,
 			majorId: null,
@@ -787,7 +1048,8 @@ const buildUpdateBody = () => {
 		gender: dataForm.gender,
 		phone: dataForm.phone,
 		email: dataForm.email,
-		avatarUrl: dataForm.avatarUrl || '',
+		avatarUrl: normalizedUrl(dataForm.avatarUrl),
+		faceUrl: normalizedUrl(dataForm.faceUrl) || normalizedUrl(dataForm.avatarUrl),
 		birthday: dataForm.birthday || null,
 		status: dataForm.status,
 		studentCode: dataForm.studentCode || null,
@@ -813,6 +1075,8 @@ const buildUpdateBody = () => {
 
 const openDialog = async (id?: string | number) => {
 	visible.value = true;
+	mode.value = 'edit';
+	profileData.value = null;
 	resetForm();
 	clearOrgOptions();
 	await nextTick();
@@ -821,6 +1085,7 @@ const openDialog = async (id?: string | number) => {
 		try {
 			loading.value = true;
 			const res = await getCustomUserDetails(id);
+			profileData.value = res?.data || null;
 			mapProfileToForm(res.data);
 			await hydrateOrgSelectLabels();
 		} catch (err: any) {
@@ -837,6 +1102,41 @@ const openDialog = async (id?: string | number) => {
 			onUserTypeChange();
 		}
 	}
+};
+
+const openViewDialog = async (id: string | number) => {
+	if (!id) return;
+	visible.value = true;
+	mode.value = 'view';
+	profileData.value = null;
+	resetForm();
+	clearOrgOptions();
+	await nextTick();
+	try {
+		loading.value = true;
+		const res = await getCustomUserDetails(id);
+		profileData.value = res?.data || null;
+		mapProfileToForm(res.data);
+		await hydrateOrgSelectLabels();
+	} catch (err: any) {
+		useMessage().error(err.msg || '加载失败');
+	} finally {
+		loading.value = false;
+	}
+};
+
+const switchToEdit = async () => {
+	mode.value = 'edit';
+	await nextTick();
+	await hydrateOrgSelectLabels();
+};
+
+const handleCancel = () => {
+	if (!isViewMode.value && dataForm.id) {
+		mode.value = 'view';
+		return;
+	}
+	visible.value = false;
 };
 
 const onSubmit = async () => {
@@ -892,6 +1192,7 @@ const handleResetPwd = async () => {
 
 defineExpose({
 	openDialog,
+	openViewDialog,
 });
 </script>
 
@@ -899,4 +1200,104 @@ defineExpose({
  .form-avatar { width:84px; height:84px; border-radius:6px; background:#f5f5f5 }
  .mt6 { margin-top:6px }
  .text-muted { color:#8b8b8b; font-size:12px }
+ .section-gap { margin-top: 6px; }
+ .section-title {
+	font-size: 15px;
+	font-weight: 700;
+	color: #303133;
+	padding-left: 10px;
+	border-left: 4px solid #409eff;
+	margin: 4px 0 10px;
+	line-height: 1.2;
+ }
+ .detail-wrap {
+	padding: 10px 8px;
+	border-radius: 10px;
+	background: linear-gradient(180deg, #f7fbff 0%, #fdfcff 100%);
+	border: 1px solid #eef3fb;
+ }
+ .detail-block {
+	border: 1px solid #e6edf8;
+	border-radius: 10px;
+	background: #ffffff;
+	padding: 12px 14px;
+	margin-top: 14px;
+	box-shadow: 0 10px 22px rgba(31, 45, 61, 0.10);
+	position: relative;
+}
+.detail-block::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 4px;
+	height: 100%;
+	border-radius: 10px 0 0 10px;
+	background: linear-gradient(180deg, #8bb7ff 0%, #d6e6ff 100%);
+ }
+ .detail-top { display:flex; gap:12px; align-items:center; margin-bottom:12px }
+ .detail-meta { display:flex; flex-direction:column }
+ .detail-name { font-size:20px; font-weight:700; color:#1f2d3d; letter-spacing:0.3px }
+ .detail-identity { font-size: 16px; font-weight: 700; color: #2d5cf6; margin-left: 8px; }
+ .detail-sub { color:#4b5563; margin-top:8px; font-size:14px; font-weight:500 }
+ .detail-account-status { margin-left:6px; font-weight:600 }
+ .detail-account-status.is-normal { color:#409eff; }
+ .detail-account-status.is-disabled { color:#f2a7a7; }
+ .detail-row { margin: 6px 0; }
+ :deep(.user-detail-dialog .el-dialog__title) {
+	font-size: 20px;
+	font-weight: 700;
+	color: #1f2d3d;
+ }
+ :deep(.el-form-item__label) {
+	font-weight: 600;
+	color: #374151;
+ }
+ :deep(.el-radio-group) {
+	font-size: 15px;
+ }
+ :deep(.el-radio.is-bordered) {
+	font-weight: 600;
+	border-color: #dbe7ff;
+ }
+ :deep(.el-radio.is-bordered.is-checked) {
+	background: #f0f6ff;
+	border-color: #8bb7ff;
+ }
+.face-action-btn {
+	height: 38px;
+	padding: 0 18px;
+	font-size: 14px;
+	font-weight: 700;
+	border-radius: 8px;
+	box-shadow: 0 7px 16px rgba(64, 158, 255, 0.30);
+}
+.no-face-box {
+	width: 84px;
+	height: 84px;
+	border-radius: 6px;
+	border: 1px dashed #d9dfe8;
+	background: #f7f9fc;
+	color: #8a94a6;
+	font-size: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 6px;
+	line-height: 1.3;
+}
+.auto-gray-input :deep(.el-input__wrapper),
+:deep(.auto-gray-input .el-input__wrapper) {
+	background: #f5f7fa !important;
+	box-shadow: 0 0 0 1px #e4e7ed inset !important;
+}
+:deep(.auto-gray-input .el-input__inner) {
+	color: #909399;
+}
+ :deep(.user-detail-dialog .el-dialog__body) {
+	background: linear-gradient(180deg, #f5f9ff 0%, #fcfbff 100%);
+	padding-top: 14px;
+	padding-bottom: 14px;
+ }
 </style>

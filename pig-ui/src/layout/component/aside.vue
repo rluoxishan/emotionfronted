@@ -216,6 +216,7 @@ watch(
 .layout-aside-account {
 	padding: 12px;
 	border-top: 1px solid rgba(0,0,0,0.04);
+	position: relative;
 }
 .account-summary {
 	display:flex;
@@ -236,9 +237,27 @@ watch(
 	font-weight:500;
 }
 .account-actions{
-	margin-top:8px;
-	display:flex;
-	flex-direction:column;
-	gap:6px;
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: calc(100% - 6px);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px;
+	border-radius: 10px;
+	border: 1px solid #e7edf8;
+	background: #ffffff;
+	box-shadow: 0 10px 24px rgba(31, 45, 61, 0.14);
+	z-index: 20;
+	animation: account-pop .16s ease-out;
+}
+:deep(.account-actions .el-button) {
+	justify-content: flex-start;
+	margin-left: 0;
+}
+@keyframes account-pop {
+	from { opacity: 0; transform: translateY(6px); }
+	to { opacity: 1; transform: translateY(0); }
 }
 </style>
