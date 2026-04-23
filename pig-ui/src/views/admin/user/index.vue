@@ -1426,7 +1426,8 @@ const currentPageTypeLabel = computed(() => {
 		background: #f5f5f5;
 	}
 	.result-block :deep(.el-table__body tr:hover > td.el-table__cell) {
-		background: #f7fbff !important;
+		background: #dbeafe !important;
+		transition: background-color 0.12s ease;
 	}
 	.org-cell-text {
 		font-family: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
@@ -1458,5 +1459,11 @@ const currentPageTypeLabel = computed(() => {
 	}
 	:deep(.el-table .custom-user-row-female td.el-table__cell) {
 		background: #fffafc !important;
+	}
+	:deep(.el-table .custom-user-row-male:hover td.el-table__cell) {
+		background: #cfe3ff !important;
+	}
+	:deep(.el-table .custom-user-row-female:hover td.el-table__cell) {
+		background: #bfdbfe !important;
 	}
 </style>
