@@ -15,19 +15,32 @@
     <view class="form-section">
       <view class="input-pill">
         <image class="field-icon" src="https://img.icons8.com/ios/50/737373/phone.png"></image>
-        <input class="uni-input" type="number" placeholder="请输入手机号" placeholder-class="ph-style" />
+        <input 
+          v-model="form.phone" 
+          class="uni-input" 
+          type="number" 
+          maxlength="11"
+          placeholder="请输入手机号" 
+          placeholder-class="ph-style" 
+        />
       </view>
 
       <view class="input-pill">
         <image class="field-icon" src="https://img.icons8.com/ios/50/737373/lock--v1.png"></image>
-        <input class="uni-input" type="password" placeholder="请输入密码" placeholder-class="ph-style" />
+        <input 
+          v-model="form.password" 
+          class="uni-input" 
+          type="password" 
+          placeholder="请输入密码" 
+          placeholder-class="ph-style" 
+        />
       </view>
 
       <view class="action-bar">
         <text class="forgot-text" @click="goToForgetPwd">忘记密码？</text>
       </view>
 
-      <button class="login-btn">登 录</button>
+      <button class="login-btn" :loading="loading" @click="handleLogin">登 录</button>
     </view>
 
     <view class="bottom-circles">
@@ -38,8 +51,106 @@
 </template>
 
 <script setup>
+import { ref } from 'vue';
+import { studentLogin } from '@/api/auth.js';
+import { setToken, setUserInfo } from '@/utils/api.js';
+
+// 表单数据
+const form = ref({
+  phone: '',
+  password: ''
+});
+
+// 登录状态
+const loading = ref(false);
+
+/**
+ * 跳转到忘记密码页面
+ */
 const goToForgetPwd = () => {
   uni.navigateTo({ url: '/pages/login/forget-password' });
+};
+
+/**
+ * 处理登录逻辑
+ * 验证表单 -> 调用登录接口 -> 存储 token 和用户信息 -> 跳转首页
+ */
+const handleLogin = async () => {
+  // 表单验证
+  if (!form.value.phone) {
+    uni.showToast({
+      title: '请输入手机号',
+      icon: 'none'
+    });
+    return;
+  }
+
+  // 验证手机号格式 (11 位数字)
+  if (!/^1[3-9]\d{9}$/.test(form.value.phone)) {
+    uni.showToast({
+      title: '手机号格式不正确',
+      icon: 'none'
+    });
+    return;
+  }
+
+  if (!form.value.password) {
+    uni.showToast({
+      title: '请输入密码',
+      icon: 'none'
+    });
+    return;
+  }
+
+  // 开始登录
+  loading.value = true;
+
+  try {
+    // 调用登录接口
+    const res = await studentLogin({
+      phone: form.value.phone,
+      password: form.value.password
+    });
+
+    // 判断登录是否成功 (根据实际接口返回结构调整)
+    if (res.code === 0 || res.code === 200) {
+      // 登录成功，存储 token 和用户信息
+      if (res.data && res.data.token) {
+        setToken(res.data.token);
+      }
+      
+      if (res.data && res.data.userInfo) {
+        setUserInfo(res.data.userInfo);
+      }
+
+      uni.showToast({
+        title: '登录成功',
+        icon: 'success'
+      });
+
+      // 延迟跳转，让用户看到成功提示
+      setTimeout(() => {
+        // 跳转到首页
+        uni.reLaunch({
+          url: '/pages/index/index'
+        });
+      }, 1500);
+    } else {
+      // 登录失败
+      uni.showToast({
+        title: res.msg || '登录失败',
+        icon: 'none'
+      });
+    }
+  } catch (error) {
+    console.error('登录错误:', error);
+    uni.showToast({
+      title: error?.msg || '登录失败，请稍后重试',
+      icon: 'none'
+    });
+  } finally {
+    loading.value = false;
+  }
 };
 </script>
 

@@ -5,7 +5,18 @@
       <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-avatar')">
         <text class="cell-label">头像</text>
         <view class="cell-content">
-          <image class="avatar" src="https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0" mode="aspectFill"></image>
+          <image 
+            v-if="userInfo.avatarUrl" 
+            class="avatar" 
+            :src="userInfo.avatarUrl" 
+            mode="aspectFill"
+          ></image>
+          <image 
+            v-else 
+            class="avatar" 
+            src="https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0" 
+            mode="aspectFill"
+          ></image>
           <view class="css-arrow"></view>
         </view>
       </view>
@@ -23,7 +34,7 @@
       <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-nickname')">
         <text class="cell-label">昵称</text>
         <view class="cell-content">
-          <text class="cell-value">{{ userInfo.nickname }}</text>
+          <text class="cell-value">{{ userInfo.nickname || '暂无昵称' }}</text>
           <view class="css-arrow"></view>
         </view>
       </view>
@@ -31,7 +42,7 @@
       <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-email')">
         <text class="cell-label">邮箱</text>
         <view class="cell-content">
-          <text class="cell-value">{{ userInfo.email }}</text>
+          <text class="cell-value">{{ userInfo.email || '暂无邮箱' }}</text>
           <view class="css-arrow"></view>
         </view>
       </view>
@@ -51,15 +62,56 @@
 
 <script setup>
 import { reactive } from 'vue';
+import { getUserProfile } from '@/api/auth.js';
 
 const userInfo = reactive({
-  nickname: '猪猪侠',
-  email: 'zhuzhu@example.com'
+  avatarUrl: '',
+  nickname: '加载中...',
+  email: '加载中...'
 });
+
+/**
+ * 页面加载时获取用户信息（只从远程接口获取）
+ */
+const loadUserInfo = async () => {
+  try {
+    const res = await getUserProfile();
+    
+    if (res.code === 0 || res.code === 200) {
+      const data = res.data || res;
+      userInfo.avatarUrl = data.base.avatarUrl || '';
+      userInfo.nickname = data.base.nickname || data.base.realName || '暂无昵称';
+      userInfo.email = data.base.email || '暂无邮箱';
+    } else {
+      uni.showToast({
+        title: res.msg || '获取信息失败',
+        icon: 'none'
+      });
+      userInfo.nickname = '加载失败';
+      userInfo.email = '加载失败';
+    }
+  } catch (error) {
+    uni.showToast({
+      title: '获取信息失败，请稍后重试',
+      icon: 'none'
+    });
+    userInfo.avatarUrl = '';
+    userInfo.nickname = '加载失败';
+    userInfo.email = '加载失败';
+  }
+};
 
 const handleNavigate = (url) => {
   uni.navigateTo({ url });
 };
+
+// 页面首次加载时执行
+uni.$on('loadProfileData', () => {
+  loadUserInfo();
+});
+
+// 页面加载时执行
+loadUserInfo();
 </script>
 
 <style scoped>

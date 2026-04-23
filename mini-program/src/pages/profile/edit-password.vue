@@ -3,34 +3,12 @@
     
     <view class="form-container">
       <view class="input-group">
-        <text class="label">旧密码</text>
-        <input
-          v-model="oldPassword"
-          class="pwd-input"
-          type="password"
-          placeholder="请输入原密码"
-          placeholder-class="placeholder"
-        />
-      </view>
-
-      <view class="input-group">
         <text class="label">新密码</text>
         <input
-          v-model="newPassword"
+          v-model="password"
           class="pwd-input"
           type="password"
           placeholder="请输入新密码"
-          placeholder-class="placeholder"
-        />
-      </view>
-
-      <view class="input-group">
-        <text class="label">确认密码</text>
-        <input
-          v-model="confirmPassword"
-          class="pwd-input"
-          type="password"
-          placeholder="请再次输入新密码"
           placeholder-class="placeholder"
         />
       </view>
@@ -56,18 +34,15 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import { updatePassword } from '@/api/auth.js';
+import { clearToken, clearUserInfo } from '@/utils/api.js';
 
-const oldPassword = ref('');
-const newPassword = ref('');
-const confirmPassword = ref('');
+const password = ref('');
 
 // 实时校验逻辑
 const errorMsg = computed(() => {
-  if (newPassword.value && oldPassword.value && newPassword.value === oldPassword.value) {
-    return '新密码不能与旧密码相同';
-  }
-  if (confirmPassword.value && newPassword.value !== confirmPassword.value) {
-    return '两次输入的密码不一致';
+  if (password.value && password.value.length < 6) {
+    return '密码长度不少于6位';
   }
   return '';
 });
@@ -75,28 +50,53 @@ const errorMsg = computed(() => {
 // 按钮激活状态
 const canSave = computed(() => {
   return (
-    oldPassword.value.length >= 6 &&
-    newPassword.value.length >= 6 &&
-    newPassword.value === confirmPassword.value &&
-    newPassword.value !== oldPassword.value &&
+    password.value.length >= 6 &&
     !errorMsg.value
   );
 });
 
-const handleSave = () => {
+/**
+ * 处理保存逻辑
+ * 调用修改密码接口
+ */
+const handleSave = async () => {
   if (!canSave.value) return;
 
   uni.showLoading({ title: '修改中...' });
   
-  // 模拟 API 请求
-  setTimeout(() => {
+  try {
+    const res = await updatePassword({
+      password: password.value
+    });
+
     uni.hideLoading();
-    uni.showToast({ title: '密码已重置', icon: 'success' });
     
-    setTimeout(() => {
-      uni.navigateBack();
-    }, 1500);
-  }, 1000);
+    if (res.code === 0 || res.code === 200) {
+      uni.showToast({ title: '密码已重置', icon: 'success' });
+      
+      // 清空 token 和用户信息
+      clearToken();
+      clearUserInfo();
+      
+      setTimeout(() => {
+        // 跳转到登录页
+        uni.reLaunch({
+          url: '/pages/login/login'
+        });
+      }, 1500);
+    } else {
+      uni.showToast({ 
+        title: res.msg || '修改失败', 
+        icon: 'none' 
+      });
+    }
+  } catch (error) {
+    uni.hideLoading();
+    uni.showToast({ 
+      title: error?.msg || '修改失败，请稍后重试', 
+      icon: 'none' 
+    });
+  }
 };
 </script>
 

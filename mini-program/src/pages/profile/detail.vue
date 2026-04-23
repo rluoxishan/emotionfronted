@@ -57,16 +57,55 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue';
+import { reactive, onMounted } from 'vue';
+import { getUserProfile } from '@/api/auth.js';
 
 const userInfo = reactive({
-  name: '张三',
-  studentId: '2023150000',
-  phone: '138****0000', // 手机号现在归属于详细信息
-  college: '计算机与软件学院',
-  major: '软件工程',
-  className: '软件工程2301班',
-  grade: '2023级'
+  name: '加载中...',
+  studentId: '加载中...',
+  phone: '加载中...',
+  college: '加载中...',
+  major: '加载中...',
+  className: '加载中...',
+  grade: '加载中...'
+});
+
+/**
+ * 加载用户详细信息
+ */
+const loadUserProfile = async () => {
+  try {
+    const res = await getUserProfile();
+    
+    if (res.code === 0 || res.code === 200) {
+      const data = res.data || res;
+      
+      // 更新页面数据 - 根据实际返回字段映射
+      userInfo.name = data.base.realName || data.base.nickname || '暂无数据';
+      userInfo.studentId = data.studentInfo?.studentCode || '暂无数据';
+      userInfo.phone = data.base.phone || '暂无数据';
+      userInfo.college = data.studentInfo?.collegeId || '暂无数据';
+      userInfo.major = data.studentInfo?.majorId || '暂无数据';
+      userInfo.className = data.studentInfo?.classId || '暂无数据';
+      userInfo.grade = data.studentInfo?.gradeId || '暂无数据';
+    } else {
+      uni.showToast({
+        title: res.msg || '获取信息失败',
+        icon: 'none'
+      });
+    }
+  } catch (error) {
+    console.error('获取用户信息失败:', error);
+    uni.showToast({
+      title: '获取信息失败，请稍后重试',
+      icon: 'none'
+    });
+  }
+};
+
+// 页面加载时执行
+onMounted(() => {
+  loadUserProfile();
 });
 </script>
 
