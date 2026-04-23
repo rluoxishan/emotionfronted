@@ -32,18 +32,19 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { updateUserProfile, getUserProfile } from '@/api/auth.js';
 
-// 模拟从全局状态或上一个页面传递过来的初始邮箱
-const originalEmail = 'zhuzhu@example.com';
-const email = ref(originalEmail);
+// 原始邮箱和当前邮箱
+const originalEmail = ref('');
+const email = ref('');
 
 // 正则表达式：用于校验标准邮箱格式
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // 校验 1：内容是否发生了改变
 const isChanged = computed(() => {
-  return email.value !== originalEmail;
+  return email.value.trim() !== originalEmail.value.trim();
 });
 
 // 校验 2：当前输入的格式是否是合法的邮箱
@@ -57,27 +58,75 @@ const canSave = computed(() => {
   return isChanged.value && isValidFormat.value;
 });
 
-// 处理保存逻辑
-const handleSave = () => {
+/**
+ * 加载当前用户邮箱
+ */
+const loadUserInfo = async () => {
+  try {
+    const res = await getUserProfile();
+    
+    if (res.code === 0 || res.code === 200) {
+      const data = res.data || res;
+      originalEmail.value = data.base.email || '';
+      email.value = originalEmail.value;
+    }
+  } catch (error) {
+    uni.showToast({
+      title: '获取信息失败',
+      icon: 'none'
+    });
+  }
+};
+
+/**
+ * 处理保存逻辑
+ * 调用修改个人信息接口，只更新邮箱字段
+ */
+const handleSave = async () => {
   // 拦截非法点击
   if (!canSave.value) return;
 
   uni.showLoading({ title: '保存中...' });
 
-  // 模拟请求后端 API 的延迟
-  setTimeout(() => {
-    uni.hideLoading();
-    uni.showToast({
-      title: '邮箱更新成功',
-      icon: 'success'
+  try {
+    // 调用修改接口，只传递邮箱字段
+    const res = await updateUserProfile({
+      email: email.value.trim()
     });
 
-    // 保存成功后，延迟 1.5 秒自动返回上一页
-    setTimeout(() => {
-      uni.navigateBack();
-    }, 1500);
-  }, 800);
+    uni.hideLoading();
+
+    if (res.code === 0 || res.code === 200) {
+      uni.showToast({
+        title: '邮箱更新成功',
+        icon: 'success'
+      });
+
+      // 通知个人中心页面刷新数据
+      uni.$emit('loadProfileData');
+
+      setTimeout(() => {
+        uni.navigateBack();
+      }, 1500);
+    } else {
+      uni.showToast({
+        title: res.msg || '修改失败',
+        icon: 'none'
+      });
+    }
+  } catch (error) {
+    uni.hideLoading();
+    uni.showToast({
+      title: error?.msg || '修改失败，请稍后重试',
+      icon: 'none'
+    });
+  }
 };
+
+// 页面加载时执行
+onMounted(() => {
+  loadUserInfo();
+});
 </script>
 
 <style scoped>

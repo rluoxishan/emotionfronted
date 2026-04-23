@@ -32,15 +32,41 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { uploadAvatar, getUserProfile } from '@/api/auth.js';
 
-// 初始头像（模拟从接口或上页传入）
-const initialAvatar = 'https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0';
-const currentAvatar = ref(initialAvatar);
+// 初始头像
+const initialAvatar = ref('');
+const currentAvatar = ref('');
 
 // 校验：只有当用户选择了新图片，保存按钮才激活
 const isChanged = computed(() => {
-  return currentAvatar.value !== initialAvatar;
+  return currentAvatar.value !== initialAvatar.value && currentAvatar.value !== '';
+});
+
+/**
+ * 加载当前用户头像
+ */
+const loadUserInfo = async () => {
+  try {
+    const res = await getUserProfile();
+    
+    if (res.code === 0 || res.code === 200) {
+      const data = res.data || res;
+      initialAvatar.value = data.base.avatarUrl || '';
+      currentAvatar.value = initialAvatar.value;
+    }
+  } catch (error) {
+    uni.showToast({
+      title: '获取头像失败',
+      icon: 'none'
+    });
+  }
+};
+
+// 页面加载时执行
+onMounted(() => {
+  loadUserInfo();
 });
 
 // 调用微信原生接口选择图片
@@ -56,25 +82,47 @@ const handleChooseImage = () => {
   });
 };
 
-// 处理保存/上传逻辑
-const handleSave = () => {
+/**
+ * 处理保存/上传逻辑
+ * 调用上传头像接口
+ */
+const handleSave = async () => {
   if (!isChanged.value) return;
 
   uni.showLoading({ title: '上传中...' });
 
-  // 模拟上传文件的 API 请求
-  setTimeout(() => {
-    uni.hideLoading();
-    uni.showToast({
-      title: '头像设置成功',
-      icon: 'success'
-    });
+  try {
+    const res = await uploadAvatar(currentAvatar.value);
 
-    // 延迟后返回
-    setTimeout(() => {
-      uni.navigateBack();
-    }, 1500);
-  }, 1200);
+    uni.hideLoading();
+    
+    if (res.code === 0 || res.code === 200) {
+      uni.showToast({
+        title: '头像设置成功',
+        icon: 'success'
+      });
+
+      // 通知个人中心页面刷新数据
+      uni.$emit('loadProfileData');
+
+      // 延迟后返回
+      setTimeout(() => {
+        uni.navigateBack();
+      }, 1500);
+    } else {
+      uni.showToast({
+        title: res.msg || '上传失败',
+        icon: 'none'
+      });
+    }
+  } catch (error) {
+    uni.hideLoading();
+    console.error('上传头像失败:', error);
+    uni.showToast({
+      title: error?.msg || '上传失败，请稍后重试',
+      icon: 'none'
+    });
+  }
 };
 </script>
 
