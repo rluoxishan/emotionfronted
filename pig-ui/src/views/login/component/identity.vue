@@ -36,7 +36,7 @@
     <!-- 前端图片验证码 -->
     <el-form-item class="login-animation3" prop="captcha">
       <div style="display:flex;align-items:center;gap:12px;">
-  <el-input v-model="state.ruleForm.captcha" :placeholder="t('identity.captchaPlaceholder') || '验证码'" clearable autocomplete="off" style="flex:1">
+  <el-input v-model="state.ruleForm.captcha" :placeholder="t('identity.captchaPlaceholder')" clearable autocomplete="off" style="flex:1">
           <template #prefix>
             <i class="iconfont icon-yanzhengma el-input__icon"></i>
           </template>
@@ -92,7 +92,7 @@ const loginRules = reactive({
       required: true,
       trigger: 'blur',
       validator: (r: any, v: string, cb: any) => {
-        if (!v || !v.trim()) return cb(new Error(t('identity.captchaPlaceholder') || '请输入验证码'));
+        if (!v || !v.trim()) return cb(new Error(t('identity.captchaPlaceholder')));
         if ((v || '').toLowerCase() !== (currentCaptcha.value || '').toLowerCase()) return cb(new Error('验证码不正确'));
         return cb();
       },

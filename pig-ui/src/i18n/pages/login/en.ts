@@ -30,6 +30,7 @@ export default {
 		phonePlaceholder: 'Please enter your mobile number',
 		passwordPlaceholder: 'Please enter your password',
 		selectPlaceholder: 'Please select identity',
+		captchaPlaceholder: 'Please enter verification code',
 		btnText: 'Sign in',
 	},
 	scan: {

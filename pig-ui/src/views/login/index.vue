@@ -1,16 +1,12 @@
 
 <template>
 	<div class="select-none">
-		<img :src="bg" class="wave" />
 		<div class="flex-c absolute right-5 top-3"></div>
 		<div class="login-container">
-			<div class="img">
-				<img :src="illustration" />
-			</div>
 					<div class="login-box">
 						<div class="card">
 							<div class="login-form">
-								<div class="login-title">{{ getThemeConfig.globalTitle }}</div>
+								<div class="login-title">情绪识别后台管理系统</div>
 								<!-- 仅保留身份登录 -->
 								<Identity @signInSuccess="signInSuccess" />
 							</div>
@@ -23,8 +19,6 @@
 <script setup lang="ts" name="loginIndex">
 import { useThemeConfig } from '/@/stores/themeConfig';
 import { NextLoading } from '/@/utils/loading';
-import illustration from '/@/assets/login/custom_bg.png';
-import bg from '/@/assets/login/bg.png';
 import { useI18n } from 'vue-i18n';
 import { formatAxis } from '/@/utils/formatTime';
 import { useMessage } from '/@/hooks/message';

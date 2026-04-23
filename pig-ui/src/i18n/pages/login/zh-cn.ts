@@ -31,6 +31,7 @@ export default {
 		phonePlaceholder: '请输入手机号',
 		passwordPlaceholder: '请输入密码',
 		selectPlaceholder: '请选择身份',
+		captchaPlaceholder: '请输入验证码',
 		btnText: '登 录',
 	},
 	scan: {

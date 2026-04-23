@@ -36,7 +36,7 @@ body,
 	font-weight: 400;
 	-webkit-font-smoothing: antialiased;
 	-webkit-tap-highlight-color: transparent;
-	background: linear-gradient(180deg, #fffefc 0%, #fffbf2 55%, #fff8ee 100%);
+	background: #fffdf7;
 	font-size: 14px;
 	overflow: hidden;
 	position: relative;
@@ -48,7 +48,7 @@ body,
 .layout-container {
 	width: 100%;
 	height: 100%;
-	--next-bg-shell-accent: #fdf6e6; // 比主背景略深约 1%
+	--next-bg-shell-accent: #fffdf7;
 	.layout-pd {
 		padding: 5px !important;
 	}
@@ -73,13 +73,13 @@ body,
 	.layout-header {
 		padding: 0 !important;
 		height: auto !important;
-		background: var(--next-bg-topBar, var(--next-bg-shell-accent));
+		background: #fffdf7 !important;
 	}
 	.layout-main {
 		padding: 0 !important;
 		overflow: hidden;
 		width: 100%;
-		background: linear-gradient(180deg, #fffefc 0%, #fffbf2 55%, #fff8ee 100%);
+		background: #fffdf7;
 		display: flex;
 		flex-direction: column;
 		// 内层 el-scrollbar样式，用于界面高度自适应（main.vue）
@@ -106,7 +106,7 @@ body,
 			padding: 10px;
 		}
 		&-view {
-			background: linear-gradient(160deg, #fffef9 0%, #fffbf3 65%, #fff8ef 100%);
+			background: #fffdf7;
 			width: 100%;
 			height: 100%;
 			border-radius: 4px;
@@ -137,15 +137,15 @@ body,
 	}
 	// pc端左侧导航样式
 	.layout-aside-pc-220 {
-		width: 220px !important;
+		width: 200px !important;
 		transition: width 0.3s ease;
 	}
 	.layout-aside-pc-250 {
-		width: 250px !important;
+		width: 230px !important;
 		transition: width 0.3s ease;
 	}
 	.layout-aside-pc-64 {
-		width: 64px !important;
+		width: 56px !important;
 		transition: width 0.3s ease;
 	}
 	.layout-aside-pc-1 {
@@ -156,12 +156,12 @@ body,
 	.layout-aside-mobile {
 		position: fixed;
 		top: 0;
-		left: -220px;
-		width: 220px;
+		left: -200px;
+		width: 200px;
 		z-index: 9999999;
 	}
 	.layout-aside-mobile-close {
-		left: -220px;
+		left: -200px;
 		transition: all 0.3s cubic-bezier(0.39, 0.58, 0.57, 1);
 	}
 	.layout-aside-mobile-open {
@@ -190,6 +190,10 @@ body,
 	.layout-hide {
 		display: none;
 	}
+}
+
+.layout-navbars-breadcrumb-index {
+	background: #fffdf7 !important;
 }
 
 // 面包屑修改默认颜色和字体粗细

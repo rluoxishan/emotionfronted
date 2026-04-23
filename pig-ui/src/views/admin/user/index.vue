@@ -54,6 +54,10 @@
 								<i class="dot" :class="{ 'dot-active-disabled': state.queryForm.status === disabledValue }"></i>
 								<span class="status-label">{{ disabledLabel }}</span>
 							</button>
+							<button type="button" class="status-btn" :class="{ active: state.queryForm.status === warningValue }" @click="toggleStatus(warningValue)">
+								<i class="dot" :class="{ 'dot-active-warning': state.queryForm.status === warningValue }"></i>
+								<span class="status-label">{{ warningLabel }}</span>
+							</button>
 						</div>
 					</el-form-item>
 
@@ -178,7 +182,7 @@
 				<!-- 隐藏手机号按要求，不再显示 -->
 				<el-table-column :label="$t('customUser.status')" width="90" show-overflow-tooltip>
 					<template #default="scope">
-						<span :class="['status-tag', scope.row.status === 1 ? 'status-normal' : 'status-disabled']">{{ scope.row.status === 1 ? '正常' : '禁用' }}</span>
+						<span :class="['status-tag', `status-${resolveStatusMeta(scope.row.status).key}`]">{{ resolveStatusMeta(scope.row.status).label }}</span>
 					</template>
 				</el-table-column>
 				<el-table-column :label="$t('customUser.orgAffiliation')" min-width="240" show-overflow-tooltip>
@@ -650,11 +654,24 @@ const toggleGender = (v: any) => {
 // 状态（正常 / 禁用）
 const normalOption = computed(() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('正') || String(o?.label || '').includes('正常') || String(o?.value) === '1'));
 const disabledOption = computed(() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('禁') || String(o?.value) === '0' || String(o?.value) === '2'));
+const warningOption = computed(
+	() => findDictOption(custom_user_status, (o: any) => String(o?.label || '').includes('预警') || String(o?.label || '').includes('关注') || String(o?.value) === '2')
+);
 const normalValue = computed(() => (normalOption.value ? (normalOption.value.value ?? normalOption.value) : 1));
 const disabledValue = computed(() => (disabledOption.value ? (disabledOption.value.value ?? disabledOption.value) : 0));
+const warningValue = computed(() => (warningOption.value ? (warningOption.value.value ?? warningOption.value) : 2));
 // 强制使用中文标签，避免依赖字典翻译导致显示不一致
 const normalLabel = computed(() => '正常');
 const disabledLabel = computed(() => '禁用');
+const warningLabel = computed(() => '预警');
+
+const resolveStatusMeta = (status: any): { key: 'normal' | 'disabled' | 'warning'; label: string } => {
+	const s = String(status ?? '');
+	if (s === String(normalValue.value)) return { key: 'normal', label: normalLabel.value };
+	if (s === String(disabledValue.value)) return { key: 'disabled', label: disabledLabel.value };
+	if (s === String(warningValue.value)) return { key: 'warning', label: warningLabel.value };
+	return { key: 'warning', label: warningLabel.value };
+};
 
 const toggleStatus = (v: any) => {
 	const cur = state.queryForm.status;
@@ -1158,13 +1175,14 @@ const currentPageTypeLabel = computed(() => {
 	/* 状态与类型样式 */
 	.status-tag {
 		display: inline-block;
-		padding: 2px 8px;
+		padding: 2px 9px;
 		border-radius: 12px;
 		font-size: 12px;
-		color: #fff;
+		border: 1px solid transparent;
 	}
-	.status-normal { background: #73c98d; } /* 浅绿-正常 */
-	.status-disabled { background: #f2a7a7; } /* 浅红-禁用 */
+	.status-normal { color: #2e7d32; background: #e8f5e9; border-color: #c8e6c9; } /* 柔薄荷绿 */
+	.status-disabled { color: #c62828; background: #ffebee; border-color: #ffcdd2; } /* 柔珊瑚粉 */
+	.status-warning { color: #e1822f; background: #fff3e0; border-color: #ffe0b2; } /* 预警/关注 */
 
 	/* 按钮样式增强 */
 	.el-table .el-button {
@@ -1194,14 +1212,14 @@ const currentPageTypeLabel = computed(() => {
 		border-radius: 10px;
 		margin-bottom: 12px;
 		background: linear-gradient(180deg, #fffef9 0%, #fffbf3 100%);
-		box-shadow: 0 6px 16px rgba(186, 147, 73, 0.1);
+		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 	}
 	.result-block {
 		border: 1px solid #f2e7ce;
 		border-radius: 10px;
 		padding: 0;
 		background: #fffcf5;
-		box-shadow: 0 3px 10px rgba(180, 141, 67, 0.07);
+		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 		overflow: hidden;
 	}
 	.middle-block {
@@ -1215,7 +1233,7 @@ const currentPageTypeLabel = computed(() => {
 		border: 1px solid #f2e7ce;
 		border-radius: 10px;
 		background: #fffdf6;
-		box-shadow: 0 2px 8px rgba(180, 141, 67, 0.06);
+		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
 	}
 	.middle-actions {
 		display: inline-flex;
@@ -1405,7 +1423,7 @@ const currentPageTypeLabel = computed(() => {
 		padding-bottom: 11px;
 	}
 	.result-block :deep(.el-table__body tr:nth-child(2n) td.el-table__cell) {
-		background: #fffdf8;
+		background: #f5f5f5;
 	}
 	.result-block :deep(.el-table__body tr:hover > td.el-table__cell) {
 		background: #f7fbff !important;
@@ -1430,8 +1448,9 @@ const currentPageTypeLabel = computed(() => {
 	.status-toggle { display:flex; gap:10px; align-items:center; height:32px }
 	.status-btn { display:flex; align-items:center; gap:8px; border:0; background:transparent; padding:4px 6px; cursor:pointer }
 	.status-btn .dot { width:14px; height:14px; border-radius:50%; border:1px solid #ccc; display:inline-block }
-	.dot-active-normal { background: #28a745; border-color: #28a745 }
-	.dot-active-disabled { background: #e55353; border-color: #e55353 }
+	.dot-active-normal { background: #81c784; border-color: #81c784 }
+	.dot-active-disabled { background: #ef9a9a; border-color: #ef9a9a }
+	.dot-active-warning { background: #ffb74d; border-color: #ffb74d }
 	.status-label { font-size:13px; color:#333 }
 
 	:deep(.el-table .custom-user-row-male td.el-table__cell) {
