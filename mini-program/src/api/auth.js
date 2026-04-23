@@ -3,7 +3,7 @@
  * 包含登录、登出、密码管理等功能
  */
 
-import { post, get, put } from '@/utils/api.js';
+import { post, get, put, BASE_URL, API_PREFIX, getToken } from '@/utils/api.js';
 
 /**
  * 用户登录接口
@@ -92,11 +92,10 @@ export function uploadFace(formData) {
  */
 export function uploadAvatar(filePath) {
   return new Promise((resolve, reject) => {
-    // 获取 Token
-    const token = uni.getStorageSync('access_token') || '';
+    const token = getToken();
     
     uni.uploadFile({
-      url: 'http://127.0.0.1:9999/student/profile/me/avatar',
+      url: `${BASE_URL}${API_PREFIX}/student/profile/me/avatar`,
       filePath: filePath,
       name: 'file',
       header: {

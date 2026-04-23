@@ -73,7 +73,7 @@ const goToForgetPwd = () => {
 
 /**
  * 处理登录逻辑
- * 验证表单 -> 调用登录接口 -> 存储 token 和用户信息 -> 跳转首页
+ * 验证表单 -> 调用登录接口 -> 存储 token 和用户信息 -> 跳转拍照页
  */
 const handleLogin = async () => {
   // 表单验证
@@ -130,9 +130,9 @@ const handleLogin = async () => {
 
       // 延迟跳转，让用户看到成功提示
       setTimeout(() => {
-        // 跳转到首页
+        // 跳转到拍照上传页（tabBar 页面）
         uni.reLaunch({
-          url: '/pages/index/index'
+          url: '/pages/index/capture'
         });
       }, 1500);
     } else {

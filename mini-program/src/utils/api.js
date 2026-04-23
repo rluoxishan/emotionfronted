@@ -5,7 +5,9 @@
 
 // 基础配置
 // 后端地址来自 pig-ui 项目配置：http://127.0.0.1:9999
-const BASE_URL = 'http://127.0.0.1:9999';
+export const BASE_URL = 'http://127.0.0.1:9999';
+// 网关前缀：你的接口对外暴露为 /admin/xxx
+export const API_PREFIX = '/admin';
 const TIMEOUT = 10000; // 请求超时时间 (毫秒)
 
 /**
@@ -34,7 +36,7 @@ function request(options) {
     }
     
     uni.request({
-      url: BASE_URL + options.url,
+      url: BASE_URL + API_PREFIX + options.url,
       method: options.method || 'GET',
       data: options.data || {},
       header: header,

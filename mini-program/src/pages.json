@@ -24,6 +24,22 @@
       }
     },
     {
+      "path": "pages/calendar/index",
+      "style": {
+        "navigationBarTitleText": "记录",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/action/index",
+      "style": {
+        "navigationBarTitleText": "行动",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/profile/profile",
       "style": {
         "navigationBarTitleText": "个人信息",
@@ -62,6 +78,12 @@
       }
     },
     {
+      "path": "pages/profile/settings",
+      "style": {
+        "navigationBarTitleText": "设置"
+      }
+    },
+    {
       "path": "pages/index/index",
       "style": {
         "navigationBarTitleText": "首页"
@@ -73,5 +95,37 @@
     "navigationBarTitleText": "情绪管理系统",
     "navigationBarBackgroundColor": "#EDEDED",
     "backgroundColor": "#EDEDED"
+  },
+  "tabBar": {
+    "color": "#7F7F7F",
+    "selectedColor": "#2E8BFF",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/capture",
+        "text": "首页",
+        "iconPath": "static/logo.png",
+        "selectedIconPath": "static/logo.png"
+      },
+      {
+        "pagePath": "pages/calendar/index",
+        "text": "记录",
+        "iconPath": "static/logo.png",
+        "selectedIconPath": "static/logo.png"
+      },
+      {
+        "pagePath": "pages/action/index",
+        "text": "行动",
+        "iconPath": "static/logo.png",
+        "selectedIconPath": "static/logo.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "个人主页",
+        "iconPath": "static/logo.png",
+        "selectedIconPath": "static/logo.png"
+      }
+    ]
   }
 }

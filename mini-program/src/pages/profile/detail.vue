@@ -1,6 +1,29 @@
 <template>
   <view class="detail-page">
-    
+    <view class="info-group">
+      <view class="list-cell clickable" @click="go('/pages/profile/edit-avatar')">
+        <text class="cell-label">头像</text>
+        <view class="cell-content">
+          <image class="avatar" :src="userInfo.avatarUrl || defaultAvatar" mode="aspectFill"></image>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+      <view class="list-cell clickable" @click="go('/pages/profile/edit-nickname')">
+        <text class="cell-label">昵称</text>
+        <view class="cell-content">
+          <text class="cell-value">{{ userInfo.nickname }}</text>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+      <view class="list-cell clickable" @click="go('/pages/profile/edit-email')">
+        <text class="cell-label">邮箱</text>
+        <view class="cell-content">
+          <text class="cell-value">{{ userInfo.email }}</text>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+    </view>
+
     <view class="info-group">
       <view class="list-cell">
         <text class="cell-label">姓名</text>
@@ -61,6 +84,9 @@ import { reactive, onMounted } from 'vue';
 import { getUserProfile } from '@/api/auth.js';
 
 const userInfo = reactive({
+  avatarUrl: '',
+  nickname: '加载中...',
+  email: '加载中...',
   name: '加载中...',
   studentId: '加载中...',
   phone: '加载中...',
@@ -69,6 +95,20 @@ const userInfo = reactive({
   className: '加载中...',
   grade: '加载中...'
 });
+
+const defaultAvatar = 'https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0';
+
+const go = (url) => {
+  uni.navigateTo({ url });
+};
+
+const pickName = (...vals) => {
+  for (const v of vals) {
+    const s = String(v ?? '').trim();
+    if (s && s !== 'null' && s !== 'undefined') return s;
+  }
+  return '';
+};
 
 /**
  * 加载用户详细信息
@@ -81,13 +121,17 @@ const loadUserProfile = async () => {
       const data = res.data || res;
       
       // 更新页面数据 - 根据实际返回字段映射
+      userInfo.avatarUrl = data.base?.avatarUrl || '';
+      userInfo.nickname = data.base?.nickname || data.base?.realName || '暂无昵称';
+      userInfo.email = data.base?.email || '暂无邮箱';
       userInfo.name = data.base.realName || data.base.nickname || '暂无数据';
       userInfo.studentId = data.studentInfo?.studentCode || '暂无数据';
       userInfo.phone = data.base.phone || '暂无数据';
-      userInfo.college = data.studentInfo?.collegeId || '暂无数据';
-      userInfo.major = data.studentInfo?.majorId || '暂无数据';
-      userInfo.className = data.studentInfo?.classId || '暂无数据';
-      userInfo.grade = data.studentInfo?.gradeId || '暂无数据';
+      // 组织信息：优先展示名称（若后端返回），否则回退到 ID
+      userInfo.college = pickName(data.studentInfo?.collegeName, data.studentInfo?.collegeLabel, data.studentInfo?.college, data.studentInfo?.collegeId) || '暂无数据';
+      userInfo.major = pickName(data.studentInfo?.majorName, data.studentInfo?.majorLabel, data.studentInfo?.major, data.studentInfo?.majorId) || '暂无数据';
+      userInfo.className = pickName(data.studentInfo?.className, data.studentInfo?.clazzName, data.studentInfo?.classLabel, data.studentInfo?.classId) || '暂无数据';
+      userInfo.grade = pickName(data.studentInfo?.gradeName, data.studentInfo?.gradeLabel, data.studentInfo?.gradeId) || '暂无数据';
     } else {
       uni.showToast({
         title: res.msg || '获取信息失败',
@@ -118,6 +162,9 @@ onMounted(() => {
 .cell-label { font-size: 32rpx; color: #333333; min-width: 160rpx; }
 .cell-content { flex: 1; display: flex; justify-content: flex-end; align-items: center; }
 .cell-value { font-size: 32rpx; color: #7F7F7F; text-align: right; }
+.clickable { cursor: pointer; }
+.arrow { margin-left: 16rpx; color: #9aa7b0; font-size: 34rpx; }
+.avatar { width: 64rpx; height: 64rpx; border-radius: 50%; border: 2rpx solid #eef1f4; background: #f8f8f8; }
 .footer-tips { padding: 40rpx; text-align: center; }
 .footer-tips text { font-size: 24rpx; color: #B2B2B2; }
 </style>

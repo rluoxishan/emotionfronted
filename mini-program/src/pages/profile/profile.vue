@@ -1,62 +1,52 @@
 <template>
   <view class="profile-page">
-    
-    <view class="info-group">
-      <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-avatar')">
-        <text class="cell-label">头像</text>
-        <view class="cell-content">
-          <image 
-            v-if="userInfo.avatarUrl" 
-            class="avatar" 
-            :src="userInfo.avatarUrl" 
-            mode="aspectFill"
-          ></image>
-          <image 
-            v-else 
-            class="avatar" 
-            src="https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0" 
-            mode="aspectFill"
-          ></image>
-          <view class="css-arrow"></view>
-        </view>
+    <view class="profile-header">
+      <image
+        v-if="userInfo.avatarUrl"
+        class="avatar"
+        :src="userInfo.avatarUrl"
+        mode="aspectFill"
+      ></image>
+      <image
+        v-else
+        class="avatar"
+        src="https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0"
+        mode="aspectFill"
+      ></image>
+      <view class="header-stats">
+        <view class="stat-item"><text class="num">31</text><text class="lbl">打卡天数</text></view>
+        <view class="stat-item"><text class="num">1</text><text class="lbl">近期异常次数</text></view>
       </view>
+    </view>
 
-      <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/detail')">
-        <text class="cell-label">个人详细信息</text>
-        <view class="cell-content">
-          <text class="cell-value">查看姓名、学号、手机号等</text>
-          <view class="css-arrow"></view>
+    <view class="user-name">{{ userInfo.nickname || '用户姓名' }}</view>
+
+    <view class="data-card">
+      <view class="data-top">
+        <text>个人近期数据</text>
+        <text class="report-link">查看周报 ›</text>
+      </view>
+      <view class="score-row">
+        <view class="score-box"><text class="score-num">88</text><text class="score-label">平均情绪分</text></view>
+        <view class="emoji-face">🙂</view>
+        <view class="mood-text">
+          <text>最近很开心哦</text>
+          <text>继续保持，天天开心</text>
+          <text class="more">心理建议 更多 ›</text>
         </view>
       </view>
     </view>
 
-    <view class="info-group">
-      <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-nickname')">
-        <text class="cell-label">昵称</text>
-        <view class="cell-content">
-          <text class="cell-value">{{ userInfo.nickname || '暂无昵称' }}</text>
-          <view class="css-arrow"></view>
-        </view>
+    <view class="menu-list">
+      <view class="menu-item" @click="handleNavigate('/pages/profile/detail')">
+        <text>👤 个人信息</text>
+        <text class="arrow">›</text>
       </view>
-      
-      <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-email')">
-        <text class="cell-label">邮箱</text>
-        <view class="cell-content">
-          <text class="cell-value">{{ userInfo.email || '暂无邮箱' }}</text>
-          <view class="css-arrow"></view>
-        </view>
+      <view class="menu-item" @click="handleNavigate('/pages/profile/settings')">
+        <text>⚙️ 设置</text>
+        <text class="arrow">›</text>
       </view>
     </view>
-
-    <view class="info-group">
-      <view class="list-cell" hover-class="cell-hover" @click="handleNavigate('/pages/profile/edit-password')">
-        <text class="cell-label">修改密码</text>
-        <view class="cell-content">
-          <view class="css-arrow"></view>
-        </view>
-      </view>
-    </view>
-
   </view>
 </template>
 
@@ -115,15 +105,25 @@ loadUserInfo();
 </script>
 
 <style scoped>
-/* 样式保持不变 */
-.profile-page { min-height: 100vh; background-color: #EDEDED; padding-top: 20rpx; }
-.info-group { background-color: #FFFFFF; margin-bottom: 20rpx; }
-.list-cell { display: flex; justify-content: space-between; align-items: center; padding: 32rpx; background-color: #FFFFFF; position: relative; }
-.list-cell:not(:last-child)::after { content: ''; position: absolute; bottom: 0; left: 32rpx; right: 0; height: 1px; background-color: #E5E5E5; transform: scaleY(0.5); }
-.cell-hover { background-color: #ECECEC; }
-.cell-label { font-size: 32rpx; color: #333333; }
-.cell-content { display: flex; align-items: center; }
-.cell-value { font-size: 32rpx; color: #7F7F7F; margin-right: 16rpx; }
-.avatar { width: 100rpx; height: 100rpx; border-radius: 12rpx; margin-right: 16rpx; background-color: #F8F8F8; }
-.css-arrow { width: 16rpx; height: 16rpx; border-top: 4rpx solid #C7C7CC; border-right: 4rpx solid #C7C7CC; transform: rotate(45deg); margin-left: 8rpx; }
+.profile-page { min-height: 100vh; background: #d7efed; padding: 24rpx; box-sizing: border-box; }
+.profile-header { display: flex; align-items: center; gap: 18rpx; background: #d8f0ee; border: 1px solid #cbe4e2; border-radius: 24rpx; padding: 16rpx; }
+.avatar { width: 96rpx; height: 96rpx; border-radius: 50%; border: 2rpx solid #b6d2d0; background: #f8f8f8; }
+.header-stats { display: flex; flex: 1; justify-content: space-around; }
+.stat-item { display: flex; flex-direction: column; align-items: center; }
+.num { font-size: 42rpx; font-weight: 700; color: #20313f; line-height: 1.1; }
+.lbl { font-size: 22rpx; color: #465b67; margin-top: 6rpx; }
+.user-name { margin: 18rpx 8rpx; font-size: 34rpx; font-weight: 700; color: #20313f; }
+.data-card { background: #d8f0ee; border: 1px solid #cbe4e2; border-radius: 22rpx; padding: 16rpx; margin-bottom: 18rpx; }
+.data-top { display: flex; justify-content: space-between; align-items: center; font-size: 26rpx; color: #274150; margin-bottom: 12rpx; }
+.report-link { color: #2d4a5a; }
+.score-row { display: flex; align-items: center; gap: 12rpx; background: #dff5f3; border: 1px solid #c7e6e3; border-radius: 18rpx; padding: 12rpx; }
+.score-box { width: 120rpx; text-align: center; background: #7be0b7; border-radius: 16rpx; padding: 8rpx 0; }
+.score-num { display: block; font-size: 40rpx; font-weight: 700; color: #14342b; }
+.score-label { font-size: 18rpx; color: #1f4b3e; }
+.emoji-face { width: 72rpx; height: 72rpx; border-radius: 50%; background: #ffd8ca; display: flex; align-items: center; justify-content: center; font-size: 40rpx; }
+.mood-text { display: flex; flex-direction: column; font-size: 24rpx; color: #213a48; gap: 4rpx; }
+.more { color: #d92d57; font-weight: 600; }
+.menu-list { display: flex; flex-direction: column; gap: 14rpx; }
+.menu-item { background: #f8f8f8; border: 1px solid #dae2e7; border-radius: 18rpx; min-height: 88rpx; display: flex; align-items: center; justify-content: space-between; padding: 0 24rpx; font-size: 32rpx; color: #1f2f3b; }
+.arrow { color: #6b7c87; font-size: 30rpx; }
 </style>

@@ -44,13 +44,43 @@
       </view>
     </view>
 
+    <view v-if="uploadResult" class="result-card">
+      <view class="result-title">识别结果</view>
+      <view class="result-row">
+        <text class="k">人脸核验：</text>
+        <text class="v" :class="{ ok: uploadResult?.faceVerify?.passed === true, bad: uploadResult?.faceVerify?.passed === false }">
+          {{ uploadResult?.faceVerify?.passed === true ? '通过' : (uploadResult?.faceVerify?.passed === false ? '未通过' : '—') }}
+        </text>
+      </view>
+      <view class="result-row">
+        <text class="k">相似度：</text>
+        <text class="v">{{ uploadResult?.faceVerify?.similarityScore ?? '—' }}</text>
+      </view>
+      <view class="result-row">
+        <text class="k">情绪识别：</text>
+        <text class="v">{{ uploadResult?.emotionJudge?.success ? '成功' : '失败' }}</text>
+      </view>
+      <view class="result-row">
+        <text class="k">AI 情绪：</text>
+        <text class="v">{{ uploadResult?.emotionJudge?.aiEmotionType || '—' }}</text>
+      </view>
+      <view class="result-row" v-if="uploadResult?.emotionJudge?.aiAnalysis">
+        <text class="k">分析：</text>
+        <text class="v">{{ uploadResult?.emotionJudge?.aiAnalysis }}</text>
+      </view>
+      <view class="result-row" v-if="probeImageUrl">
+        <text class="k">回看照片：</text>
+        <text class="v link" @click="uni.previewImage({ urls: [probeImageUrl] })">点击预览</text>
+      </view>
+    </view>
+
     <view class="btn-group">
       <button 
         class="submit-btn" 
         :class="{ 'disabled-btn': !canSubmit }" 
         @click="handleSubmit"
       >
-        发布动态
+        {{ submitting ? '识别中...' : '发布动态' }}
       </button>
     </view>
 
@@ -59,6 +89,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import { verifyAndJudge } from '@/api/emotion.js';
 
 // 动态获取今天的日期
 const now = new Date();
@@ -67,6 +98,9 @@ const todayDate = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate(
 // 状态定义
 const currentPhoto = ref(''); 
 const selectedMood = ref(''); 
+const uploadResult = ref(null);
+const probeImageUrl = ref('');
+const submitting = ref(false);
 
 const moodOptions = [
   { label: '开心', value: 'happy', emoji: '😊', bgClass: 'bg-happy' },
@@ -95,23 +129,53 @@ const handleCapture = () => {
 
 // 校验按钮状态
 const canSubmit = computed(() => {
-  return currentPhoto.value !== '' && selectedMood.value !== '';
+  return currentPhoto.value !== '' && selectedMood.value !== '' && !submitting.value;
 });
 
-// 模拟提交
-const handleSubmit = () => {
+const normalizeR = (res) => {
+  if (!res) return { ok: false, msg: '空响应', data: null };
+  const code = res.code;
+  const ok = code === 0 || code === 200;
+  return { ok, msg: res.msg || '', data: res.data ?? res };
+};
+
+// 真实提交：上传图片 -> 人脸核验 -> 情绪识别（编排接口）
+const handleSubmit = async () => {
   if (!canSubmit.value) return;
 
-  uni.showLoading({ title: '发布中...' });
+  submitting.value = true;
+  uploadResult.value = null;
+  probeImageUrl.value = '';
+  uni.showLoading({ title: '识别中...' });
 
-  setTimeout(() => {
+  try {
+    const raw = await verifyAndJudge(currentPhoto.value, {
+      // device 可选：如需传设备标识，可在这里取系统信息拼一个
+      // device: uni.getSystemInfoSync()?.deviceId || ''
+    });
+    const r = normalizeR(raw);
+    const data = r.data || {};
+    uploadResult.value = data;
+    const url = data?.faceVerify?.probeImageUrl || data?.emotionJudge?.probeImageUrl || '';
+    probeImageUrl.value = url;
+    if (url) currentPhoto.value = url; // 用对象存储 URL 替换本地临时图，便于“当天回看”
+
     uni.hideLoading();
-    uni.showToast({ title: '记录成功！', icon: 'success' });
-    
-    setTimeout(() => {
-      uni.navigateBack();
-    }, 1500);
-  }, 1000);
+
+    const passed = data?.faceVerify?.passed;
+    if (r.ok && passed === true) {
+      uni.showToast({ title: '核验通过', icon: 'success' });
+    } else if (passed === false) {
+      uni.showToast({ title: '核验未通过', icon: 'none' });
+    } else {
+      uni.showToast({ title: r.msg || '请求完成', icon: 'none' });
+    }
+  } catch (e) {
+    uni.hideLoading();
+    uni.showToast({ title: e?.msg || '请求失败，请稍后重试', icon: 'none' });
+  } finally {
+    submitting.value = false;
+  }
 };
 </script>
 
@@ -260,6 +324,38 @@ const handleSubmit = () => {
   display: flex;
   justify-content: center;
 }
+
+.result-card {
+  margin: 0 40rpx 18rpx;
+  background: #ffffff;
+  border: 1px solid #cbe4e2;
+  border-radius: 22rpx;
+  padding: 16rpx;
+  box-shadow: 0 10rpx 24rpx rgba(31, 79, 70, 0.06);
+}
+.result-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #20313f;
+  margin-bottom: 10rpx;
+}
+.result-row {
+  display: flex;
+  margin-top: 6rpx;
+}
+.k {
+  min-width: 150rpx;
+  font-size: 24rpx;
+  color: #50606a;
+}
+.v {
+  flex: 1;
+  font-size: 24rpx;
+  color: #20313f;
+}
+.ok { color: #07C160; font-weight: 700; }
+.bad { color: #FA5151; font-weight: 700; }
+.link { color: #2E8BFF; text-decoration: underline; }
 .submit-btn {
   width: 80%;
   height: 96rpx;

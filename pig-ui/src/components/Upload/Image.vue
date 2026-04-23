@@ -36,7 +36,7 @@
 			{{ t('fileSuffix') }}
 		</div>
 
-		<el-image-viewer :teleported="true" v-if="imgViewVisible" @close="imgViewVisible = false" :url-list="previewImageList" />
+		<el-image-viewer :teleported="true" :z-index="5001" v-if="imgViewVisible" @close="imgViewVisible = false" :url-list="previewImageList" />
 	</div>
 </template>
 
