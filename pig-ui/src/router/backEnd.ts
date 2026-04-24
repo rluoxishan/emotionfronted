@@ -25,6 +25,13 @@ const BACKEND_PATH_TO_VIEW: Record<string, string> = {
 	'admin/custom-user/admin': 'admin/user/admin',
 	/** 菜单常用 kebab-case，实现统一放在 `views/admin/schoolOrg` */
 	'admin/school-org/index': 'admin/schoolOrg/index',
+	/** 识别记录管理：兼容菜单误配到接口 path（带 /page） */
+	'admin/record/face': 'admin/record/face',
+	'admin/record/face/index': 'admin/record/face',
+	'admin/record/face/page': 'admin/record/face',
+	'admin/record/emotion': 'admin/record/emotion',
+	'admin/record/emotion/index': 'admin/record/emotion',
+	'admin/record/emotion/page': 'admin/record/emotion',
 };
 
 function resolveViewPathForGlob(pathNoLeadingSlash: string): string {
@@ -80,13 +87,66 @@ function sanitizeMenuTree(nodes: any[] | undefined): any[] {
 		});
 }
 
+/**
+ * 侧栏 SvgIcon 对 iconfont 的约定与 `route.ts` 一致：阿里图标应为 `iconfont icon-xxx` 双 class。
+ * 接口里若只写 `icon-bell`、`icon-user`（你这份 JSON 里「识别记录管理」子项），会渲染成
+ * `<i class="icon-bell">` 而缺少 `iconfont` 基类，字族不生效，看起来像没有图标。
+ * 「字段管理」是 `iconfont icon-fuwenben`，能正常显示。
+ */
+function normalizeSideBarIconClass(raw: string): string {
+	// 库表/复制粘贴里常见多余空格、全角空白，先压成单空格；否则 `iconfont  icon-xxx` 会匹配失败
+	const s0 = String(raw ?? '')
+		.trim()
+		.replace(/\s+/g, ' ')
+		.replace(/[\u200B-\u200D\uFEFF]/g, '');
+	if (!s0) return '';
+	// 图片/静态路径：侧栏用 SvgIcon 的 img 分支，不要补 iconfont
+	if (s0.startsWith('http://') || s0.startsWith('https://') || s0.startsWith('//')) return s0;
+	if (s0.startsWith('data:image')) return s0;
+	if (s0.startsWith('/assets/') || s0.startsWith('/static/') || s0.startsWith('/@')) return s0;
+	if (s0.startsWith('/src') || s0.match(/^\/[^/]+\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i)) return s0;
+	if (s0.startsWith('ele-')) return s0;
+	if (s0.startsWith('local-')) return s0;
+	if (s0.startsWith('fa ') || s0.startsWith('fa-')) return s0;
+	// 已与「字段管理」一致
+	if (s0.startsWith('iconfont ')) return s0;
+	// 仅 `icon-xxx` 时补全基类
+	if (s0.startsWith('icon-')) {
+		return `iconfont ${s0}`;
+	}
+	return s0;
+}
+
 /** 后端菜单常在顶层带 name/icon，侧栏需 meta.title / meta.icon */
 function normalizeBackendRouteMetaTree(nodes: any[] | undefined): void {
 	if (!Array.isArray(nodes)) return;
 	for (const item of nodes) {
 		const prev = item.meta && typeof item.meta === 'object' ? { ...item.meta } : {};
 		const title = prev.title ?? item.name ?? item.menuName ?? item.title ?? item.label ?? '';
-		const icon = prev.icon ?? item.icon ?? '';
+		const titleStr = String(title);
+		// 与「字段管理」等菜单一样：以库表/接口配置的 icon 为最高优先；兼容 icon 在 meta 根、menuIcon 等不同字段
+		const strIcon = (v: unknown): string => {
+			if (v == null) return '';
+			const s = String(v).trim();
+			if (s === '' || s === 'null' || s === 'undefined') return '';
+			return s;
+		};
+		const anyItem = item as Record<string, unknown>;
+		const iconFromMenu =
+			strIcon(prev.icon) ||
+			strIcon(anyItem.icon) ||
+			strIcon(anyItem.menuIcon) ||
+			strIcon(anyItem.menu_icon) ||
+			strIcon(anyItem.meta && typeof anyItem.meta === 'object' ? (anyItem.meta as { icon?: unknown }).icon : '');
+		// 无 icon 时：path/标题 命中「识别记录」相关才用语义兜底，避免覆盖你在库中配置的与字段管理相同的 icon
+		const p = String(item.path ?? '')
+			.toLowerCase()
+			.replace(/\\/g, '/');
+		const isRecordAdminPath =
+			p.startsWith('/admin/record') || p.startsWith('admin/record/') || p === 'admin/record' || p.includes('/admin/record/');
+		const isRecordByTitle = /识别记录|人脸识别记录|情绪识别记录/.test(titleStr);
+		const iconRaw = iconFromMenu || (isRecordAdminPath || isRecordByTitle ? 'iconfont icon-rizhi' : '');
+		const icon = normalizeSideBarIconClass(iconRaw);
 		const enName = prev.enName ?? item.enName;
 		const hideByFlag =
 			prev.isHide === true ||

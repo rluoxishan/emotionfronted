@@ -196,6 +196,29 @@ body,
 	background: #fffdf7 !important;
 }
 
+/* 侧边栏菜单统一左对齐（图标 + 文本） */
+.layout-container {
+	.layout-aside {
+		:deep(.el-menu-item),
+		:deep(.el-sub-menu__title) {
+			justify-content: flex-start !important;
+			text-align: left;
+		}
+		:deep(.el-menu-item .el-icon),
+		:deep(.el-sub-menu__title .el-icon),
+		:deep(.el-menu-item [class*='iconfont']),
+		:deep(.el-sub-menu__title [class*='iconfont']) {
+			margin-right: 10px;
+		}
+		:deep(.el-menu-item),
+		:deep(.el-sub-menu__title) {
+			padding-left: 18px !important;
+			padding-right: 12px !important;
+		}
+	}
+}
+
+
 // 面包屑修改默认颜色和字体粗细
 .layout-navbars-tagsview-ul {
 	.is-active {

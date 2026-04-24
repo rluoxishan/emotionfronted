@@ -17,26 +17,36 @@ const TIMEOUT = 10000; // 请求超时时间 (毫秒)
  * @param {string} options.method - 请求方法 (GET/POST/PUT/DELETE)
  * @param {Object} options.data - 请求参数
  * @param {Object} options.header - 请求头
+ * @param {string} [options.pathPrefix] - 路径前缀。默认与 API_PREFIX（/admin）拼接；传空串 '' 表示不拼 /admin，用于与 Apifox 一致的 /auth/... 等根路径
  * @returns {Promise} - 返回 Promise 对象
  */
 function request(options) {
   return new Promise((resolve, reject) => {
     // 获取 Token
     const token = getToken();
-    
+    // 传 '' 表示根路径下直连（如 /auth/...）；未传、传 null 则默认走 /admin
+    const pathPrefix = options.pathPrefix == null ? API_PREFIX : options.pathPrefix;
+    const requestPath = String(options.url || '');
+
     // 构建请求头
     const header = {
       'Content-Type': 'application/json',
       ...options.header
     };
+
+    // 允许匿名接口（登录/验证码等）跳过 token，避免把历史 token 带给登录接口导致鉴权失败
+    const skipToken = header.skipToken === true;
+    if (skipToken) {
+      delete header.skipToken;
+    }
     
     // 如果有 Token，添加到请求头
-    if (token) {
+    if (token && !skipToken) {
       header['Authorization'] = `Bearer ${token}`;
     }
     
     uni.request({
-      url: BASE_URL + API_PREFIX + options.url,
+      url: BASE_URL + pathPrefix + requestPath,
       method: options.method || 'GET',
       data: options.data || {},
       header: header,
@@ -46,7 +56,18 @@ function request(options) {
         if (res.statusCode === 200) {
           resolve(res.data);
         } else if (res.statusCode === 424) {
-          // Token 无效或过期
+          // 与 pig-ui 一致：登录/匿名类接口也可能返回 424，不能一律当成「已登录态 token 过期」强退
+          const path = requestPath;
+          const isAnonymousAuth =
+            /\/(oauth2\/)?token$/.test(path) ||
+            /auth\/login/.test(path) ||
+            /\/code(\?|$)/i.test(path) ||
+            path.toLowerCase().includes('captcha');
+          if (isAnonymousAuth) {
+            reject(res.data);
+            return;
+          }
+          // 其余按「访问令牌无效或过期」处理
           uni.showToast({
             title: '登录已过期，请重新登录',
             icon: 'none'
@@ -85,14 +106,16 @@ function request(options) {
  * @param {string} url - 请求地址
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
+ * @param {string} [pathPrefix] - 可选。传 '' 时不拼 /admin，用于 POST /auth/...（与 Apifox 基地址 + 路径一致）
  * @returns {Promise} - 返回 Promise 对象
  */
-export function post(url, data = {}, header = {}) {
+export function post(url, data = {}, header = {}, pathPrefix) {
   return request({
     url,
     method: 'POST',
     data,
-    header
+    header,
+    pathPrefix
   });
 }
 
@@ -101,14 +124,16 @@ export function post(url, data = {}, header = {}) {
  * @param {string} url - 请求地址
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
+ * @param {string} [pathPrefix] - 可选。传 '' 时不拼 /admin
  * @returns {Promise} - 返回 Promise 对象
  */
-export function get(url, data = {}, header = {}) {
+export function get(url, data = {}, header = {}, pathPrefix) {
   return request({
     url,
     method: 'GET',
     data,
-    header
+    header,
+    pathPrefix
   });
 }
 
@@ -117,14 +142,16 @@ export function get(url, data = {}, header = {}) {
  * @param {string} url - 请求地址
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
+ * @param {string} [pathPrefix] - 可选。传 '' 时不拼 /admin
  * @returns {Promise} - 返回 Promise 对象
  */
-export function put(url, data = {}, header = {}) {
+export function put(url, data = {}, header = {}, pathPrefix) {
   return request({
     url,
     method: 'PUT',
     data,
-    header
+    header,
+    pathPrefix
   });
 }
 

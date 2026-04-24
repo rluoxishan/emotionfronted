@@ -44,29 +44,50 @@
       </view>
     </view>
 
+    <view class="self-card">
+      <view class="self-title">情绪自评</view>
+      <view class="self-row">
+        <text class="self-k">自评分：</text>
+        <text class="self-v">{{ selfScore }}</text>
+      </view>
+      <slider
+        class="self-slider"
+        :value="selfScore"
+        min="0"
+        max="100"
+        step="1"
+        activeColor="#07C160"
+        @changing="onSelfScoreChanging"
+        @change="onSelfScoreChanging"
+      />
+      <view class="self-row mt8">
+        <text class="self-k">描述：</text>
+      </view>
+      <textarea v-model="emotionDesc" class="self-textarea" placeholder="可选：描述一下此刻的感受（最多 200 字）" :maxlength="200" />
+      <view class="self-row mt8">
+        <text class="self-k">建议：</text>
+      </view>
+      <textarea v-model="suggestion" class="self-textarea" placeholder="可选：给自己一句建议（最多 200 字）" :maxlength="200" />
+      <view class="self-hint">
+        <text>说明：自评会自动关联到本次识别记录。</text>
+      </view>
+    </view>
+
     <view v-if="uploadResult" class="result-card">
       <view class="result-title">识别结果</view>
       <view class="result-row">
         <text class="k">人脸核验：</text>
-        <text class="v" :class="{ ok: uploadResult?.faceVerify?.passed === true, bad: uploadResult?.faceVerify?.passed === false }">
-          {{ uploadResult?.faceVerify?.passed === true ? '通过' : (uploadResult?.faceVerify?.passed === false ? '未通过' : '—') }}
+        <text class="v strong" :class="{ ok: uploadResult?.faceVerify?.passed === true, bad: uploadResult?.faceVerify?.passed === false }">
+          {{ facePassedText }}<text v-if="faceReasonText" class="sub-reason">（{{ faceReasonText }}）</text>
         </text>
       </view>
       <view class="result-row">
         <text class="k">相似度：</text>
-        <text class="v">{{ uploadResult?.faceVerify?.similarityScore ?? '—' }}</text>
-      </view>
-      <view class="result-row">
-        <text class="k">情绪识别：</text>
-        <text class="v">{{ uploadResult?.emotionJudge?.success ? '成功' : '失败' }}</text>
+        <text class="v strong">{{ uploadResult?.faceVerify?.similarityScore ?? '—' }}</text>
       </view>
       <view class="result-row">
         <text class="k">AI 情绪：</text>
-        <text class="v">{{ uploadResult?.emotionJudge?.aiEmotionType || '—' }}</text>
-      </view>
-      <view class="result-row" v-if="uploadResult?.emotionJudge?.aiAnalysis">
-        <text class="k">分析：</text>
-        <text class="v">{{ uploadResult?.emotionJudge?.aiAnalysis }}</text>
+        <text class="v strong emotion">{{ aiEmotionZhText }}<text v-if="emotionSuccessText" class="sub-reason">（{{ emotionSuccessText === '成功' ? '识别成功' : '识别失败' }}）</text></text>
       </view>
       <view class="result-row" v-if="probeImageUrl">
         <text class="k">回看照片：</text>
@@ -80,7 +101,7 @@
         :class="{ 'disabled-btn': !canSubmit }" 
         @click="handleSubmit"
       >
-        {{ submitting ? '识别中...' : '发布动态' }}
+        {{ submitting ? '识别中...' : '上传识别' }}
       </button>
     </view>
 
@@ -101,6 +122,47 @@ const selectedMood = ref('');
 const uploadResult = ref(null);
 const probeImageUrl = ref('');
 const submitting = ref(false);
+const hasRecognized = ref(false);
+const selfScore = ref(70);
+const emotionDesc = ref('');
+const suggestion = ref('');
+
+const emotionTypeZh = (v) => {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (!s) return '';
+  const map = {
+    happy: '开心',
+    calm: '平静',
+    surprise: '惊喜',
+    sad: '难过',
+    angry: '愤怒',
+  };
+  return map[s] || v;
+};
+
+const facePassedText = computed(() => {
+  const passed = uploadResult.value?.faceVerify?.passed;
+  if (passed === true) return '通过';
+  if (passed === false) return '未通过';
+  return '—';
+});
+const faceReasonText = computed(() => {
+  const fv = uploadResult.value?.faceVerify || {};
+  const code = fv.code ? String(fv.code) : '';
+  const msg = fv.message ? String(fv.message) : '';
+  const text = `${code}${code && msg ? ' ' : ''}${msg}`.trim();
+  return text;
+});
+const emotionSuccessText = computed(() => {
+  const ok = uploadResult.value?.emotionJudge?.success;
+  if (ok === true) return '成功';
+  if (ok === false) return '失败';
+  return '';
+});
+const aiEmotionZhText = computed(() => {
+  const v = uploadResult.value?.emotionJudge?.aiEmotionType;
+  return emotionTypeZh(v) || '—';
+});
 
 const moodOptions = [
   { label: '开心', value: 'happy', emoji: '😊', bgClass: 'bg-happy' },
@@ -115,6 +177,11 @@ const selectMood = (val) => {
   selectedMood.value = val;
 };
 
+const onSelfScoreChanging = (e) => {
+  const v = e?.detail?.value;
+  selfScore.value = Number.isFinite(Number(v)) ? Number(v) : selfScore.value;
+};
+
 // 触发拍照或相册选择
 const handleCapture = () => {
   uni.chooseMedia({
@@ -123,13 +190,17 @@ const handleCapture = () => {
     sourceType: ['camera', 'album'],
     success: (res) => {
       currentPhoto.value = res.tempFiles[0].tempFilePath;
+      hasRecognized.value = false;
+      uploadResult.value = null;
+      probeImageUrl.value = '';
     }
   });
 };
 
 // 校验按钮状态
 const canSubmit = computed(() => {
-  return currentPhoto.value !== '' && selectedMood.value !== '' && !submitting.value;
+  // 识别完成后必须重新选图才允许再次识别
+  return currentPhoto.value !== '' && selectedMood.value !== '' && !submitting.value && !hasRecognized.value;
 });
 
 const normalizeR = (res) => {
@@ -152,13 +223,17 @@ const handleSubmit = async () => {
     const raw = await verifyAndJudge(currentPhoto.value, {
       // device 可选：如需传设备标识，可在这里取系统信息拼一个
       // device: uni.getSystemInfoSync()?.deviceId || ''
+      // 自评：后端要求 selfEmotionType + selfEmotionScore 同时存在才会写入
+      selfEmotionType: selectedMood.value,
+      selfEmotionScore: selfScore.value,
+      emotionDesc: emotionDesc.value.trim(),
+      suggestion: suggestion.value.trim(),
     });
     const r = normalizeR(raw);
     const data = r.data || {};
     uploadResult.value = data;
     const url = data?.faceVerify?.probeImageUrl || data?.emotionJudge?.probeImageUrl || '';
     probeImageUrl.value = url;
-    if (url) currentPhoto.value = url; // 用对象存储 URL 替换本地临时图，便于“当天回看”
 
     uni.hideLoading();
 
@@ -170,24 +245,31 @@ const handleSubmit = async () => {
     } else {
       uni.showToast({ title: r.msg || '请求完成', icon: 'none' });
     }
+
+    // 上传识别完成后：清空拍照区，回到初始状态（但保留识别结果展示）
+    if (r.ok) {
+      currentPhoto.value = '';
+      hasRecognized.value = true;
+    }
   } catch (e) {
     uni.hideLoading();
     uni.showToast({ title: e?.msg || '请求失败，请稍后重试', icon: 'none' });
   } finally {
     submitting.value = false;
+    // 若失败则允许用户基于当前照片重试；成功时已在 try 内清空并置灰
   }
 };
 </script>
 
 <style scoped>
 .capture-page {
-  /* 改为自适应高度并防止滚动，减去导航栏高度 */
-  height: calc(100vh - var(--window-top));
-  overflow: hidden; 
+  /* 允许滚动，避免内容过长导致“拍照卡片/按钮”被挤没 */
+  min-height: calc(100vh - var(--window-top));
+  overflow-y: auto; 
   box-sizing: border-box;
   background-color: #E6F7F4; 
-  /* 加大底部留白，将按钮向上托起 */
-  padding-bottom: 80rpx; 
+  /* 预留少量底部空间，避免紧贴 TabBar；按钮不再吸底覆盖内容 */
+  padding-bottom: 40rpx; 
   display: flex;
   flex-direction: column;
 }
@@ -212,8 +294,11 @@ const handleSubmit = async () => {
 /* 拍照大卡片 - 高度改为弹性自适应 */
 .photo-card {
   margin: 10rpx 40rpx;
-  flex: 1; /* 自动撑满剩余空间，不再写死高度 */
-  max-height: 560rpx; /* 限制最大高度，防止屏幕过长时拉伸太夸张 */
+  flex: 0 0 auto; /* 避免被后续自评卡片撑挤到不可见 */
+  /* 给明确高度：避免“有图片时容器高度塌陷”导致看起来被压缩/消失 */
+  height: 360rpx;
+  min-height: 320rpx;
+  max-height: 560rpx; /* 兼容极端长屏 */
   background-color: #FFFFFF;
   border-radius: 40rpx;
   border: 4rpx dashed #D1EAE5;
@@ -262,7 +347,7 @@ const handleSubmit = async () => {
 
 /* 心情选择区 */
 .mood-section {
-  padding: 30rpx 40rpx; /* 稍微压缩一下上下内边距 */
+  padding: 22rpx 40rpx; /* 再压缩一点，尽量同屏 */
 }
 .section-title {
   font-size: 32rpx;
@@ -319,10 +404,12 @@ const handleSubmit = async () => {
 
 /* 按钮组 */
 .btn-group {
-  margin-top: auto; 
+  position: relative;
+  margin: 18rpx 0 calc(env(safe-area-inset-bottom) + 18rpx);
   padding: 0 40rpx;
   display: flex;
   justify-content: center;
+  background: transparent;
 }
 
 .result-card {
@@ -346,16 +433,70 @@ const handleSubmit = async () => {
 .k {
   min-width: 150rpx;
   font-size: 24rpx;
-  color: #50606a;
+  color: #60717c;
 }
 .v {
   flex: 1;
-  font-size: 24rpx;
+  font-size: 26rpx;
   color: #20313f;
+  line-height: 1.4;
+}
+.strong {
+  font-weight: 800;
+  font-size: 28rpx;
+}
+.sub-reason {
+  font-weight: 500;
+  font-size: 24rpx;
+  color: #6d7e88;
 }
 .ok { color: #07C160; font-weight: 700; }
-.bad { color: #FA5151; font-weight: 700; }
+.bad { color: #FA5151; font-weight: 800; }
+.emotion {
+  color: #2E8BFF;
+}
 .link { color: #2E8BFF; text-decoration: underline; }
+
+.self-card {
+  margin: 0 40rpx 12rpx;
+  background: #ffffff;
+  border: 1px solid rgba(7, 193, 96, 0.18);
+  border-radius: 22rpx;
+  padding: 12rpx 14rpx;
+  box-shadow: 0 10rpx 24rpx rgba(7, 193, 96, 0.06);
+}
+.self-title {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #20313f;
+  margin-bottom: 6rpx;
+}
+.self-row { display: flex; align-items: center; }
+.self-k { font-size: 24rpx; color: #60717c; }
+.self-v { margin-left: 10rpx; font-size: 30rpx; font-weight: 900; color: #07C160; }
+.self-slider { margin-top: 2rpx; }
+.self-textarea {
+  width: 100%;
+  /* 再砍一半以上，尽量同屏 */
+  min-height: 32rpx;
+  height: 56rpx;
+  margin-top: 6rpx;
+  padding: 10rpx 12rpx;
+  background: #f7fffb;
+  border: 1px solid rgba(7, 193, 96, 0.18);
+  border-radius: 14rpx;
+  font-size: 24rpx;
+  color: #20313f;
+  box-sizing: border-box;
+}
+.self-hint { margin-top: 8rpx; }
+.self-hint text { font-size: 22rpx; color: #8a9aa3; }
+.mt8 { margin-top: 8rpx; }
+
+.submit-btn.disabled-btn {
+  background-color: #cfeee0;
+  color: rgba(20, 52, 43, 0.45);
+}
 .submit-btn {
   width: 80%;
   height: 96rpx;
