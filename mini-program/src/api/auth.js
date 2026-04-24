@@ -19,12 +19,18 @@ import { post, get, put, BASE_URL, API_PREFIX, getToken } from '@/utils/api.js';
 export function login(loginData) {
   const { phone, password, identity, clientId = 'app', clientSecret = 'app' } = loginData;
   
-  return post('/auth/student/auth/login', {
-    phone,
-    password,
-    clientId,
-    clientSecret
-  });
+  return post(
+    // 与 Apifox 一致：基址 + /auth/student/auth/login（不拼 /admin 前缀，避免与直连网关行为不一致）
+    '/auth/student/auth/login',
+    {
+      phone,
+      password,
+      clientId,
+      clientSecret
+    },
+    { skipToken: true },
+    ''
+  );
 }
 
 /**
@@ -37,12 +43,17 @@ export function login(loginData) {
 export function studentLogin(loginData) {
   const { phone, password } = loginData;
   
-  return post('/auth/student/auth/login', {
-    phone,
-    password,
-    clientId: 'app',
-    clientSecret: 'app'
-  });
+  return post(
+    '/auth/student/auth/login',
+    {
+      phone,
+      password,
+      clientId: 'app',
+      clientSecret: 'app'
+    },
+    { skipToken: true },
+    ''
+  );
 }
 
 /**
@@ -74,13 +85,30 @@ export function updateUserProfile(profileData) {
 /**
  * 上传人脸底图
  * POST /student/profile/me/face
- * @param {Object} formData - 表单数据
- * @param {File} formData.file - 图片文件
+ * @param {string} filePath - 图片本地路径
  * @returns {Promise} - 返回上传结果
  */
-export function uploadFace(formData) {
-  return post('/student/profile/me/face', formData, {
-    'Content-Type': 'multipart/form-data'
+export function uploadFace(filePath) {
+  return new Promise((resolve, reject) => {
+    const token = getToken();
+    uni.uploadFile({
+      url: `${BASE_URL}${API_PREFIX}/student/profile/me/face`,
+      filePath,
+      name: 'file',
+      header: {
+        'Authorization': token ? `Bearer ${token}` : ''
+      },
+      success: (res) => {
+        try {
+          const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+          if (res.statusCode === 200) resolve(data);
+          else reject(data);
+        } catch (e) {
+          reject({ msg: '解析响应失败', raw: res.data });
+        }
+      },
+      fail: (err) => reject(err),
+    });
   });
 }
 

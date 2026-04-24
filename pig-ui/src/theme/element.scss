@@ -384,3 +384,9 @@ svg {
 	display: inline;
 	vertical-align: baseline;
 }
+
+/* Image 图片预览：只抬最外层，勿给蒙层/关闭钮单独写同级 z-index，否则蒙层会盖住图片呈「一片灰」 */
+.el-image-viewer__wrapper,
+.el-image-viewer {
+	z-index: 5002 !important;
+}

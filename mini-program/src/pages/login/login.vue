@@ -51,9 +51,9 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { studentLogin } from '@/api/auth.js';
-import { setToken, setUserInfo } from '@/utils/api.js';
+import { setToken, setUserInfo, clearToken, clearUserInfo } from '@/utils/api.js';
 
 // 表单数据
 const form = ref({
@@ -63,6 +63,12 @@ const form = ref({
 
 // 登录状态
 const loading = ref(false);
+
+onMounted(() => {
+  // 避免本地残留 access_token 影响登录页状态（也避免后续请求被误判为已登录）
+  clearToken();
+  clearUserInfo();
+});
 
 /**
  * 跳转到忘记密码页面
@@ -106,6 +112,10 @@ const handleLogin = async () => {
   loading.value = true;
 
   try {
+    // 先清理旧 session，再发起登录（配合 skipToken 避免携带历史 token）
+    clearToken();
+    clearUserInfo();
+
     // 调用登录接口
     const res = await studentLogin({
       phone: form.value.phone,
@@ -118,9 +128,15 @@ const handleLogin = async () => {
       if (res.data && res.data.token) {
         setToken(res.data.token);
       }
-      
-      if (res.data && res.data.userInfo) {
-        setUserInfo(res.data.userInfo);
+
+      if (res.data) {
+        if (res.data.userInfo) {
+          setUserInfo(res.data.userInfo);
+        } else if (res.data.userId != null && res.data.userId !== '') {
+          // 与 Apifox 常见返回一致：data 为扁平 userId、nickname、userType，无 userInfo 包裹
+          const { token: _t, userId, nickname, userType, ...rest } = res.data;
+          setUserInfo({ userId, nickname, userType, ...rest });
+        }
       }
 
       uni.showToast({

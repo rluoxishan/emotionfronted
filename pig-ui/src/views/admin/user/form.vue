@@ -1,106 +1,120 @@
 <template>
 	<div class="system-user-dialog-container">
 		<el-dialog :close-on-click-modal="false" :title="dialogTitle" draggable v-model="visible" width="800px" class="user-detail-dialog">
-			<div v-if="isViewMode" v-loading="loading" class="detail-wrap">
-				<div class="detail-top">
-					<el-image v-if="viewAvatar" :src="viewAvatar" fit="cover" class="form-avatar" />
-					<div v-else class="no-face-box">暂无人脸信息</div>
-					<div class="detail-meta">
-						<div class="detail-name">
-							{{ dataForm.realName || '—' }}
-							<span class="detail-identity">（{{ getUserTypeLabel(dataForm.userType) }}身份）</span>
+			<template v-if="isViewMode">
+				<div v-loading="loading" class="detail-wrap">
+					<div class="detail-top">
+						<el-image v-if="viewAvatar" :src="viewAvatar" fit="cover" class="form-avatar" />
+						<div v-else class="no-face-box">暂无人脸信息</div>
+						<div class="detail-meta">
+							<div class="detail-name">
+								{{ dataForm.realName || '—' }}
+								<span class="detail-identity">（{{ getUserTypeLabel(dataForm.userType) }}身份）</span>
+							</div>
+							<div class="detail-sub">
+								{{ $t('customUser.loginAccount') }}：{{ dataForm.loginAccount || '—' }}
+								<span :class="['detail-account-status', accountStatusClass]">（账号{{ getStatusLabel(dataForm.status) }}）</span>
+							</div>
 						</div>
-						<div class="detail-sub">
-							{{ $t('customUser.loginAccount') }}：{{ dataForm.loginAccount || '—' }}
-							<span :class="['detail-account-status', accountStatusClass]">（账号{{ getStatusLabel(dataForm.status) }}）</span>
+						<div class="detail-actions">
+							<el-button
+								type="primary"
+								plain
+								class="emotion-record-btn"
+								:disabled="!dataForm.id"
+								@click="openEmotionRecordDialog"
+							>
+								查看情绪识别记录
+							</el-button>
 						</div>
 					</div>
-				</div>
-				<div class="detail-block">
-					<div class="section-title">基础信息</div>
-					<el-row :gutter="12">
-						<el-col :span="12">
-							<div class="detail-row"><strong>真实姓名：</strong>{{ dataForm.realName || '—' }}</div>
-						</el-col>
-						<el-col :span="12">
-							<div class="detail-row"><strong>性别：</strong>{{ getGenderLabel(dataForm.gender) }}</div>
-						</el-col>
-					</el-row>
-					<el-row :gutter="12">
-						<el-col :span="12">
-							<div class="detail-row"><strong>昵称：</strong>{{ dataForm.nickname || '—' }}</div>
-						</el-col>
-						<el-col :span="12">
-							<div class="detail-row"><strong>生日：</strong>{{ dataForm.birthday || '—' }}</div>
-						</el-col>
-					</el-row>
-				</div>
-
-				<div class="detail-block">
-					<div class="section-title">扩展信息</div>
-					<el-row :gutter="12">
-						<el-col :span="12">
-							<div class="detail-row"><strong>邮箱：</strong>{{ dataForm.email || '—' }}</div>
-						</el-col>
-						<el-col :span="12">
-							<div class="detail-row"><strong>最后登录：</strong>{{ profileData?.base?.lastLoginTime ?? '—' }}</div>
-							<div class="detail-row"><strong>最后登录IP：</strong>{{ profileData?.base?.lastLoginIp ?? '—' }}</div>
-							<div class="detail-row"><strong>创建时间：</strong>{{ profileData?.base?.createTime ?? '—' }}</div>
-							<div class="detail-row"><strong>更新时间：</strong>{{ profileData?.base?.updateTime ?? '—' }}</div>
-						</el-col>
-					</el-row>
-				</div>
-
-				<template v-if="dataForm.userType === 'student'">
 					<div class="detail-block">
-						<div class="section-title">{{ $t('customUser.sectionStudent') }}</div>
+						<div class="section-title">基础信息</div>
 						<el-row :gutter="12">
 							<el-col :span="12">
-								<div class="detail-row"><strong>学生学号：</strong>{{ dataForm.studentCode || '—' }}</div>
-								<div class="detail-row"><strong>学院：</strong>{{ collegeLabel(dataForm.collegeId) }}</div>
-								<div class="detail-row"><strong>专业：</strong>{{ majorLabel(dataForm.majorId) }}</div>
+								<div class="detail-row"><strong>真实姓名：</strong>{{ dataForm.realName || '—' }}</div>
 							</el-col>
 							<el-col :span="12">
-								<div class="detail-row"><strong>年级：</strong>{{ gradeLabel(dataForm.gradeId) }}</div>
-								<div class="detail-row"><strong>班级：</strong>{{ classLabel(dataForm.classId) }}</div>
-								<div class="detail-row"><strong>入学日期：</strong>{{ dataForm.enrollmentDate || '—' }}</div>
+								<div class="detail-row"><strong>性别：</strong>{{ getGenderLabel(dataForm.gender) }}</div>
+							</el-col>
+						</el-row>
+						<el-row :gutter="12">
+							<el-col :span="12">
+								<div class="detail-row"><strong>昵称：</strong>{{ dataForm.nickname || '—' }}</div>
+							</el-col>
+							<el-col :span="12">
+								<div class="detail-row"><strong>生日：</strong>{{ dataForm.birthday || '—' }}</div>
 							</el-col>
 						</el-row>
 					</div>
-				</template>
 
-				<template v-if="dataForm.userType === 'teacher'">
 					<div class="detail-block">
-						<div class="section-title">{{ $t('customUser.sectionTeacher') }}</div>
+						<div class="section-title">扩展信息</div>
 						<el-row :gutter="12">
 							<el-col :span="12">
-								<div class="detail-row"><strong>教职工号：</strong>{{ dataForm.teacherCode || '—' }}</div>
+								<div class="detail-row"><strong>邮箱：</strong>{{ dataForm.email || '—' }}</div>
 							</el-col>
 							<el-col :span="12">
-								<div class="detail-row"><strong>教师学院：</strong>{{ collegeLabel(dataForm.teacherCollegeId) }}</div>
-								<div class="detail-row"><strong>职称：</strong>{{ teacherTitleLabel(dataForm.position) }}</div>
+								<div class="detail-row"><strong>最后登录：</strong>{{ profileData?.base?.lastLoginTime ?? '—' }}</div>
+								<div class="detail-row"><strong>最后登录IP：</strong>{{ profileData?.base?.lastLoginIp ?? '—' }}</div>
+								<div class="detail-row"><strong>创建时间：</strong>{{ profileData?.base?.createTime ?? '—' }}</div>
+								<div class="detail-row"><strong>更新时间：</strong>{{ profileData?.base?.updateTime ?? '—' }}</div>
 							</el-col>
 						</el-row>
 					</div>
-				</template>
 
-				<template v-if="dataForm.userType === 'admin'">
-					<div class="detail-block">
-						<div class="section-title">{{ $t('customUser.sectionAdmin') }}</div>
-						<el-row :gutter="12">
-							<el-col :span="12">
-								<div class="detail-row"><strong>管理员工号：</strong>{{ dataForm.teacherCode || '—' }}</div>
-								<div class="detail-row"><strong>管理员类型：</strong>{{ adminTypeLabel(dataForm.adminType) }}</div>
-							</el-col>
-							<el-col :span="12">
-								<div class="detail-row"><strong>管理范围：</strong>{{ dataForm.manageScope || '—' }}</div>
-							</el-col>
-						</el-row>
-					</div>
-				</template>
-			</div>
+					<template v-if="dataForm.userType === 'student'">
+						<div class="detail-block">
+							<div class="section-title">{{ $t('customUser.sectionStudent') }}</div>
+							<el-row :gutter="12">
+								<el-col :span="12">
+									<div class="detail-row"><strong>学生学号：</strong>{{ dataForm.studentCode || '—' }}</div>
+									<div class="detail-row"><strong>学院：</strong>{{ collegeLabel(dataForm.collegeId) }}</div>
+									<div class="detail-row"><strong>专业：</strong>{{ majorLabel(dataForm.majorId) }}</div>
+								</el-col>
+								<el-col :span="12">
+									<div class="detail-row"><strong>年级：</strong>{{ gradeLabel(dataForm.gradeId) }}</div>
+									<div class="detail-row"><strong>班级：</strong>{{ classLabel(dataForm.classId) }}</div>
+									<div class="detail-row"><strong>入学日期：</strong>{{ dataForm.enrollmentDate || '—' }}</div>
+								</el-col>
+							</el-row>
+						</div>
+					</template>
 
-			<el-form v-else :model="dataForm" :rules="dataRules" label-width="100px" ref="dataFormRef" v-loading="loading">
+					<template v-if="dataForm.userType === 'teacher'">
+						<div class="detail-block">
+							<div class="section-title">{{ $t('customUser.sectionTeacher') }}</div>
+							<el-row :gutter="12">
+								<el-col :span="12">
+									<div class="detail-row"><strong>教职工号：</strong>{{ dataForm.teacherCode || '—' }}</div>
+								</el-col>
+								<el-col :span="12">
+									<div class="detail-row"><strong>教师学院：</strong>{{ collegeLabel(dataForm.teacherCollegeId) }}</div>
+									<div class="detail-row"><strong>职称：</strong>{{ teacherTitleLabel(dataForm.position) }}</div>
+								</el-col>
+							</el-row>
+						</div>
+					</template>
+
+					<template v-if="dataForm.userType === 'admin'">
+						<div class="detail-block">
+							<div class="section-title">{{ $t('customUser.sectionAdmin') }}</div>
+							<el-row :gutter="12">
+								<el-col :span="12">
+									<div class="detail-row"><strong>管理员工号：</strong>{{ dataForm.teacherCode || '—' }}</div>
+									<div class="detail-row"><strong>管理员类型：</strong>{{ adminTypeLabel(dataForm.adminType) }}</div>
+								</el-col>
+								<el-col :span="12">
+									<div class="detail-row"><strong>管理范围：</strong>{{ dataForm.manageScope || '—' }}</div>
+								</el-col>
+							</el-row>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			<template v-else>
+				<el-form :model="dataForm" :rules="dataRules" label-width="100px" ref="dataFormRef" v-loading="loading">
 				<el-row :gutter="20">
 					<el-col :span="24" class="mb16">
 						<el-form-item :label="$t('customUser.userType')" prop="userType">
@@ -358,7 +372,64 @@
 						</el-col>
 					</el-row>
 				</template>
-			</el-form>
+				</el-form>
+			</template>
+
+			<el-dialog
+				v-model="emotionDialog.visible"
+				append-to-body
+				class="user-emotion-records-pop"
+				title="情绪识别记录"
+				width="82%"
+				top="6vh"
+				:close-on-click-modal="false"
+				destroy-on-close
+			>
+				<div class="user-emotion-records-pop__inner">
+					<el-table
+						v-loading="emotionDialog.loading"
+						:data="emotionDialog.records"
+						border
+						stripe
+						table-layout="fixed"
+						:height="EMOTION_TABLE_BODY_HEIGHT"
+						class="user-emotion-records-table"
+					>
+						<el-table-column label="识别时间" prop="judgeTime" min-width="168" show-overflow-tooltip />
+						<el-table-column label="设备" prop="judgeDevice" min-width="100" show-overflow-tooltip />
+						<el-table-column label="AI情绪" min-width="108">
+							<template #default="scope">
+								<span class="emotion-pill">{{ emotionTypeZh(scope.row.aiEmotionType) || '—' }}</span>
+							</template>
+						</el-table-column>
+						<el-table-column label="分数" prop="aiEmotionScore" width="72" align="right" />
+						<el-table-column label="识别照片" width="108" align="center">
+							<template #default="scope">
+								<el-image
+									v-if="emotionRowImageUrl(scope.row)"
+									:src="emotionRowImageUrl(scope.row)"
+									:preview-src-list="emotionRowPreviewList(scope.row)"
+									:preview-teleported="true"
+									:z-index="5001"
+									fit="cover"
+									class="thumb"
+								/>
+								<span v-else>—</span>
+							</template>
+						</el-table-column>
+						<el-table-column label="分析" prop="aiAnalysis" min-width="200" show-overflow-tooltip />
+					</el-table>
+					<div class="user-emotion-records-pop__page">
+						<pagination
+							:current="emotionDialog.pagination.current"
+							:size="emotionDialog.pagination.size"
+							:total="emotionDialog.pagination.total"
+							@current-change="emotionPageChange"
+							@size-change="emotionSizeChange"
+						/>
+					</div>
+				</div>
+			</el-dialog>
 			<template #footer>
 				<span class="dialog-footer">
 					<el-button @click="handleCancel">返回</el-button>
@@ -804,6 +875,81 @@ const emptyForm = () => ({
 
 const dataForm = reactive(emptyForm());
 
+const emotionDialog = reactive({
+	visible: false,
+	loading: false,
+	records: [] as any[],
+	pagination: {
+		current: 1,
+		size: 10,
+		total: 0,
+	},
+});
+
+const emotionTypeZh = (v: any): string => {
+	const s = String(v ?? '').trim().toLowerCase();
+	const map: Record<string, string> = {
+		angry: '愤怒',
+		disgust: '厌恶',
+		fear: '恐惧',
+		happy: '开心',
+		neutral: '平静',
+		sad: '难过',
+		surprise: '惊喜',
+	};
+	return map[s] || (s ? String(v) : '');
+};
+
+/** 弹窗内表格主体高度（略小、内部滚动，避免弹窗占屏过大） */
+const EMOTION_TABLE_BODY_HEIGHT = 400;
+
+const emotionRowImageUrl = (row: any) => String(row?.judgeImageUrl || row?.faceImageUrl || '');
+const emotionRowPreviewList = (row: any) => {
+	const u = emotionRowImageUrl(row);
+	return u ? [u] : [];
+};
+
+const fetchEmotionRecords = async () => {
+	if (!dataForm.id) return;
+	emotionDialog.loading = true;
+	try {
+		const res: any = await request({
+			// 管理端通过网关访问：需要 /admin 前缀
+			url: `/admin/record/emotion/user/${dataForm.id}/page`,
+			method: 'get',
+			params: {
+				current: emotionDialog.pagination.current,
+				size: emotionDialog.pagination.size,
+			},
+		});
+		const page = res?.data || {};
+		emotionDialog.records = Array.isArray(page.records) ? page.records : [];
+		emotionDialog.pagination.total = Number(page.total || 0);
+	} catch (err: any) {
+		emotionDialog.records = [];
+		emotionDialog.pagination.total = 0;
+		useMessage().error(err?.msg || '不允许访问情绪识别记录');
+	} finally {
+		emotionDialog.loading = false;
+	}
+};
+
+const openEmotionRecordDialog = async () => {
+	emotionDialog.visible = true;
+	emotionDialog.pagination.current = 1;
+	await fetchEmotionRecords();
+};
+
+const emotionPageChange = async (cur: number) => {
+	emotionDialog.pagination.current = cur;
+	await fetchEmotionRecords();
+};
+const emotionSizeChange = async (size: number) => {
+	emotionDialog.pagination.size = size;
+	emotionDialog.pagination.current = 1;
+	await fetchEmotionRecords();
+};
+
 const showStudentTypeRadio = computed(
 	() => !!dataForm.id || allowedCreatorUserTypes.value.includes('student')
 );
@@ -1236,6 +1382,35 @@ defineExpose({
 	background: linear-gradient(180deg, #8bb7ff 0%, #d6e6ff 100%);
  }
  .detail-top { display:flex; gap:12px; align-items:center; margin-bottom:12px }
+ .detail-actions { margin-left:auto; display:flex; align-items:center; justify-content:flex-end; white-space:nowrap }
+ .emotion-record-btn {
+	border-color: rgba(77, 150, 255, 0.35);
+	color: #2d7cff;
+	background: rgba(77, 150, 255, 0.06);
+ }
+ .emotion-record-btn:hover,
+ .emotion-record-btn:focus {
+	background: rgba(77, 150, 255, 0.12);
+	border-color: rgba(77, 150, 255, 0.55);
+ }
+ .thumb {
+	width: 44px;
+	height: 44px;
+	border-radius: 8px;
+	border: 1px solid rgba(0, 0, 0, 0.06);
+	background: #fff;
+ }
+ .emotion-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 10px;
+	border-radius: 999px;
+	background: rgba(77, 150, 255, 0.12);
+	border: 1px solid rgba(77, 150, 255, 0.25);
+	color: #1f5fff;
+	font-size: 12px;
+	font-weight: 700;
+ }
  .detail-meta { display:flex; flex-direction:column }
  .detail-name { font-size:20px; font-weight:700; color:#1f2d3d; letter-spacing:0.3px }
  .detail-identity { font-size: 16px; font-weight: 700; color: #2d5cf6; margin-left: 8px; }
@@ -1248,6 +1423,61 @@ defineExpose({
 	font-size: 20px;
 	font-weight: 700;
 	color: #1f2d3d;
+ }
+ :deep(.user-emotion-records-pop.el-dialog) {
+	max-width: min(800px, 90vw);
+	width: min(800px, 82vw) !important;
+	margin: 0 auto 5vh;
+	border-radius: 12px;
+	overflow: hidden;
+	box-shadow: 0 12px 40px rgba(31, 45, 61, 0.14);
+ }
+ :deep(.user-emotion-records-pop .el-dialog__header) {
+	margin: 0;
+	padding: 12px 16px;
+	background: linear-gradient(100deg, #e8f1ff 0%, #f0f4ff 45%, #f5f0ff 100%);
+	border-bottom: 1px solid rgba(100, 140, 200, 0.22);
+ }
+ :deep(.user-emotion-records-pop .el-dialog__title) {
+	font-size: 16px;
+	font-weight: 700;
+	color: #1e3a5f;
+	letter-spacing: 0.02em;
+ }
+ :deep(.user-emotion-records-pop .el-dialog__headerbtn) {
+	top: 12px;
+ }
+ :deep(.user-emotion-records-pop .el-dialog__body) {
+	padding: 0;
+	background: linear-gradient(180deg, #f3f7fd 0%, #f9f6fc 50%, #fafbfd 100%);
+ }
+ .user-emotion-records-pop__inner {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding: 12px 12px 10px;
+ }
+ .user-emotion-records-table {
+	width: 100%;
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+ }
+ :deep(.user-emotion-records-table.el-table) {
+	--el-table-border-color: #e0e6f0;
+	--el-table-header-bg-color: #eef3fb;
+	--el-table-tr-bg-color: #ffffff;
+ }
+ :deep(.user-emotion-records-table .el-table__header th) {
+	font-weight: 600;
+	color: #334155;
+ }
+ .user-emotion-records-pop__page {
+	margin-top: 10px;
+	padding: 6px 4px 2px;
+	background: rgba(255, 255, 255, 0.55);
+	border-radius: 8px;
+	border: 1px solid rgba(200, 210, 230, 0.35);
  }
  :deep(.el-form-item__label) {
 	font-weight: 600;
