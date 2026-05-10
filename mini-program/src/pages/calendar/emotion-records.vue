@@ -42,6 +42,23 @@
           <text class="k">分析</text>
           <text class="v analysis">{{ row.aiAnalysis }}</text>
         </view>
+
+        <view v-if="selfForRow(row)" class="self-block">
+          <view class="row">
+            <text class="k">自评结果</text>
+            <text class="v">{{ emotionZh(selfForRow(row).selfEmotionType) || selfForRow(row).selfEmotionType || "—" }}</text>
+          </view>
+          <view class="row">
+            <text class="k">自评分</text>
+            <text class="v">{{
+              selfForRow(row).selfEmotionScore != null ? selfForRow(row).selfEmotionScore : "—"
+            }}</text>
+          </view>
+          <view v-if="selfForRow(row).emotionDesc" class="row col">
+            <text class="k">日记</text>
+            <text class="v diary">{{ selfForRow(row).emotionDesc }}</text>
+          </view>
+        </view>
       </view>
       <view v-if="loading && records.length" class="load-more">加载中...</view>
       <view v-else-if="hasMore && records.length" class="load-actions">
@@ -56,10 +73,13 @@
 import { onMounted, ref } from "vue";
 import {
   fetchMyEmotionRecordPage,
+  fetchMySelfAssessmentPage,
   resolveEmotionRecordImageUrl,
 } from "@/api/emotion.js";
 
 const records = ref([]);
+/** aiJudgeId -> EmotionSelfAssessment，用于与识别记录关联展示 */
+const selfMap = ref({});
 const loading = ref(true);
 const current = ref(1);
 const pageSize = ref(10);
@@ -75,6 +95,7 @@ const emotionZh = (v) => {
     disgust: "厌恶",
     fear: "恐惧",
     happy: "开心",
+    calm: "平静",
     neutral: "平静",
     sad: "难过",
     surprise: "惊喜",
@@ -82,21 +103,55 @@ const emotionZh = (v) => {
   return map[s] || (s ? String(v) : "");
 };
 
+/** 与 AI 识别记录通过 aiJudgeId（或后端等价字段）关联 */
+const selfForRow = (row) => {
+  const jid =
+    row.aiJudgeId ??
+    row.emotionAiJudgeId ??
+    row.emotion_ai_judge_id ??
+    row.emotionJudgeId ??
+    row.emotionJudge?.id;
+  if (jid == null || jid === "") return null;
+  return selfMap.value[String(jid)] ?? null;
+};
+
+/** 拉取近期自评列表写入索引（分页加载「加载更多」时追加合并） */
+const mergeSelfAssessmentIndex = async () => {
+  try {
+    const res = await fetchMySelfAssessmentPage({ current: 1, size: 500 });
+    if (res.code !== 0 && res.code !== 200) return;
+    const page = res.data || {};
+    const list = Array.isArray(page.records) ? page.records : [];
+    const next = { ...selfMap.value };
+    for (const s of list) {
+      const id = s.aiJudgeId ?? s.ai_judge_id;
+      if (id != null && id !== "") next[String(id)] = s;
+    }
+    selfMap.value = next;
+  } catch (e) {
+    console.warn("mergeSelfAssessmentIndex", e);
+  }
+};
+
 const loadPage = async (reset) => {
   if (loading.value && !reset) return;
   if (reset) {
     current.value = 1;
     records.value = [];
+    selfMap.value = {};
     hasMore.value = true;
   }
   if (!hasMore.value && !reset) return;
 
   loading.value = true;
   try {
-    const res = await fetchMyEmotionRecordPage({
-      current: current.value,
-      size: pageSize.value,
-    });
+    const [res] = await Promise.all([
+      fetchMyEmotionRecordPage({
+        current: current.value,
+        size: pageSize.value,
+      }),
+      mergeSelfAssessmentIndex(),
+    ]);
     if (res.code !== 0 && res.code !== 200) {
       uni.showToast({ title: res.msg || "获取记录失败", icon: "none" });
       if (reset) records.value = [];
@@ -249,6 +304,16 @@ onMounted(() => {
 .v.analysis {
   margin-top: 6rpx;
   line-height: 1.45;
+}
+.self-block {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1px dashed rgba(43, 82, 74, 0.25);
+}
+.v.diary {
+  margin-top: 6rpx;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 .load-more {
   text-align: center;

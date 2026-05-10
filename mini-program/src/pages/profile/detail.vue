@@ -89,7 +89,6 @@
 <script setup>
 import { reactive, onMounted } from 'vue';
 import { getUserProfile } from '@/api/auth.js';
-import { resolveStudentOrgLabels } from '@/api/schoolOrg.js';
 
 const userInfo = reactive({
   avatarUrl: '',
@@ -133,24 +132,14 @@ const loadUserProfile = async () => {
         '';
       userInfo.nickname = data.base?.nickname || data.base?.realName || '暂无昵称';
       userInfo.email = data.base?.email || '暂无邮箱';
-      userInfo.name = data.base.realName || data.base.nickname || '暂无数据';
+      userInfo.name = data.base?.realName || data.base?.nickname || '暂无数据';
       userInfo.studentId = data.studentInfo?.studentCode || '暂无数据';
-      userInfo.phone = data.base.phone || '暂无数据';
-      // 学院/专业/班级/年级：与管理员 school-org 一致，用 ID 调 GET 拉名称（需后端开放只读，见 schoolOrg.js 注释）
-      const si = data.studentInfo;
-      try {
-        const org = await resolveStudentOrgLabels(si);
-        userInfo.college = org.college;
-        userInfo.major = org.major;
-        userInfo.className = org.className;
-        userInfo.grade = org.grade;
-      } catch (e) {
-        console.warn('org labels', e);
-        userInfo.college = '暂无数据';
-        userInfo.major = '暂无数据';
-        userInfo.className = '暂无数据';
-        userInfo.grade = '暂无数据';
-      }
+      userInfo.phone = data.base?.phone || '暂无数据';
+      // StudentProfileVO：学院/专业/班级/年级名称由 pig-student-biz 直接返回
+      userInfo.college = data.collegeName || '暂无数据';
+      userInfo.major = data.majorName || '暂无数据';
+      userInfo.className = data.className || '暂无数据';
+      userInfo.grade = data.gradeName || '暂无数据';
     } else {
       uni.showToast({
         title: res.msg || '获取信息失败',

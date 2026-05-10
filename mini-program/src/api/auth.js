@@ -1,9 +1,9 @@
 /**
- * 认证相关 API 接口
- * 包含登录、登出、密码管理等功能
+ * 认证 / 学生个人中心（pig-student-biz `StudentSelfController`）
+ * Base：`/student/profile`，鉴权：`Authorization: Bearer <access_token>`
  */
 
-import { post, get, put, BASE_URL, API_PREFIX, getToken } from '@/utils/api.js';
+import { post, get, put, BASE_URL, getToken } from '@/utils/api.js';
 
 /**
  * 用户登录接口
@@ -20,7 +20,6 @@ export function login(loginData) {
   const { phone, password, identity, clientId = 'app', clientSecret = 'app' } = loginData;
   
   return post(
-    // 与 Apifox 一致：基址 + /auth/student/auth/login（不拼 /admin 前缀，避免与直连网关行为不一致）
     '/auth/student/auth/login',
     {
       phone,
@@ -28,8 +27,7 @@ export function login(loginData) {
       clientId,
       clientSecret
     },
-    { skipToken: true },
-    ''
+    { skipToken: true }
   );
 }
 
@@ -51,40 +49,32 @@ export function studentLogin(loginData) {
       clientId: 'app',
       clientSecret: 'app'
     },
-    { skipToken: true },
-    ''
+    { skipToken: true }
   );
 }
 
 /**
- * 获取当前登录用户信息
- * GET /student/profile/me
- * @returns {Promise} - 返回用户详细信息
+ * GET `/me` → 完整路径 `/student/profile/me`，返回 StudentProfileVO
  */
 export function getUserProfile() {
   return get('/student/profile/me');
 }
 
 /**
- * 修改用户个人信息
- * PUT /student/profile/me
- * @param {Object} profileData - 用户信息
- * @param {string} profileData.name - 姓名
- * @param {string} profileData.studentId - 学号
- * @param {string} profileData.phone - 手机号
- * @param {string} profileData.college - 学院
- * @param {string} profileData.major - 专业
- * @param {string} profileData.className - 班级
- * @param {string} profileData.grade - 年级
- * @returns {Promise} - 返回修改结果
+ * PUT `/me`，Body：StudentSelfUpdateDTO（按需传字段）
+ * @param {Object} profileData
+ * @param {string} [profileData.nickname]
+ * @param {string} [profileData.email]
+ * @param {string} [profileData.avatarUrl]
+ * @param {string} [profileData.faceUrl]
+ * @param {string} [profileData.password]
  */
 export function updateUserProfile(profileData) {
   return put('/student/profile/me', profileData);
 }
 
 /**
- * 上传人脸底图
- * POST /student/profile/me/face
+ * POST `/me/face`，multipart part 名 `file`
  * @param {string} filePath - 图片本地路径
  * @returns {Promise} - 返回上传结果
  */
@@ -92,7 +82,7 @@ export function uploadFace(filePath) {
   return new Promise((resolve, reject) => {
     const token = getToken();
     uni.uploadFile({
-      url: `${BASE_URL}${API_PREFIX}/student/profile/me/face`,
+      url: `${BASE_URL}/student/profile/me/face`,
       filePath,
       name: 'file',
       header: {
@@ -113,8 +103,7 @@ export function uploadFace(filePath) {
 }
 
 /**
- * 上传头像
- * POST /student/profile/me/avatar
+ * POST `/me/avatar`，multipart part 名 `file`
  * @param {string} filePath - 头像图片文件路径
  * @returns {Promise} - 返回上传结果
  */
@@ -123,7 +112,7 @@ export function uploadAvatar(filePath) {
     const token = getToken();
     
     uni.uploadFile({
-      url: `${BASE_URL}${API_PREFIX}/student/profile/me/avatar`,
+      url: `${BASE_URL}/student/profile/me/avatar`,
       filePath: filePath,
       name: 'file',
       header: {
@@ -149,11 +138,7 @@ export function uploadAvatar(filePath) {
 }
 
 /**
- * 修改个人密码
- * PUT /student/profile/me
- * @param {Object} passwordData - 密码数据
- * @param {string} passwordData.password - 新密码
- * @returns {Promise} - 返回修改结果
+ * 修改密码（与其它字段共用 PUT `/me`，Body 仅传 password 即可）
  */
 export function updatePassword(passwordData) {
   return put('/student/profile/me', passwordData);

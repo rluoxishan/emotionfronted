@@ -1,13 +1,12 @@
 /**
  * 学校组织：学院 / 专业 / 年级 / 班级 名称解析
- * 与 pig-ui `api/admin/schoolOrgManage` 路径一致：/admin/school-org/...
- * （在 mini 的 get() 中已带 /admin 前缀，故此处用 /school-org 起头）
+ * 与 pig-ui `api/admin/schoolOrgManage` 路径一致：此处 url 含完整前缀 `/admin/school-org/...`
  *
  * 若学生 Token 无权限，请在 pig-boot 中为学生开放上述 GET 只读，或提供 /student/school-org/** 只读并改下 ORG_BASE。
  */
 import { get } from '@/utils/api.js';
 
-const ORG_BASE = '/school-org';
+const ORG_BASE = '/admin/school-org';
 
 function unwrap(res) {
   if (res && (res.code === 0 || res.code === 200)) {

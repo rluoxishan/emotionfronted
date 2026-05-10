@@ -110,7 +110,13 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { verifyAndJudge } from '@/api/emotion.js';
+import {
+  verifyAndJudge,
+  createEmotionSelfAssessmentRecord,
+  extractAiJudgeId,
+  extractFaceVerifyRecordIdFromEmotionFlow,
+  shouldSubmitSelfAssessment,
+} from '@/api/emotion.js';
 
 // 动态获取今天的日期
 const now = new Date();
@@ -220,10 +226,8 @@ const handleSubmit = async () => {
   uni.showLoading({ title: '识别中...' });
 
   try {
+    // 1) multipart：优先 POST `/student/emotion/verify-and-judge`（人脸+情绪一次落库）；formData 附自评字段
     const raw = await verifyAndJudge(currentPhoto.value, {
-      // device 可选：如需传设备标识，可在这里取系统信息拼一个
-      // device: uni.getSystemInfoSync()?.deviceId || ''
-      // 自评：后端要求 selfEmotionType + selfEmotionScore 同时存在才会写入
       selfEmotionType: selectedMood.value,
       selfEmotionScore: selfScore.value,
       emotionDesc: emotionDesc.value.trim(),
@@ -235,9 +239,38 @@ const handleSubmit = async () => {
     const url = data?.faceVerify?.probeImageUrl || data?.emotionJudge?.probeImageUrl || '';
     probeImageUrl.value = url;
 
+    const passed = data?.faceVerify?.passed;
+
+    // 2) JSON 自评 POST `/student/emotion/self-assessment`（与 multipart 分离；须带上后端要求的关联 id）
+    if (shouldSubmitSelfAssessment(data, r.ok)) {
+      try {
+        const aiJudgeId = extractAiJudgeId(data);
+        const faceVerifyRecordId = extractFaceVerifyRecordIdFromEmotionFlow(data);
+        const body = {
+          ...(aiJudgeId != null && aiJudgeId !== '' ? { aiJudgeId } : {}),
+          ...(faceVerifyRecordId != null && faceVerifyRecordId !== '' ? { faceVerifyRecordId } : {}),
+          assessmentTime: new Date().toISOString().slice(0, 19),
+          selfEmotionType: selectedMood.value,
+          selfEmotionScore: Number(selfScore.value),
+          ...(emotionDesc.value.trim() ? { emotionDesc: emotionDesc.value.trim() } : {}),
+          ...(suggestion.value.trim() ? { suggestion: suggestion.value.trim() } : {}),
+        };
+        const selfRes = await createEmotionSelfAssessmentRecord(body);
+        const sr = normalizeR(selfRes);
+        const bizFail = sr.ok && Object.prototype.hasOwnProperty.call(selfRes, 'data') && selfRes.data === false;
+        if (!sr.ok || bizFail) {
+          uni.showToast({
+            title: selfRes.msg || '自评记录未写入（请确认后端需关联 aiJudgeId / faceVerifyRecordId）',
+            icon: 'none',
+          });
+        }
+      } catch (e) {
+        uni.showToast({ title: e?.msg || '自评提交失败', icon: 'none' });
+      }
+    }
+
     uni.hideLoading();
 
-    const passed = data?.faceVerify?.passed;
     if (r.ok && passed === true) {
       uni.showToast({ title: '核验通过', icon: 'success' });
     } else if (passed === false) {
@@ -246,8 +279,8 @@ const handleSubmit = async () => {
       uni.showToast({ title: r.msg || '请求完成', icon: 'none' });
     }
 
-    // 上传识别完成后：清空拍照区，回到初始状态（但保留识别结果展示）
-    if (r.ok) {
+    // 上传识别完成后：请求整体成功或刷脸已通过即清空选图（便于区分「仅 AI 失败」）
+    if (r.ok || passed === true) {
       currentPhoto.value = '';
       hasRecognized.value = true;
     }

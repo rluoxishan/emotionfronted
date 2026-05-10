@@ -1,39 +1,31 @@
-import { BASE_URL, API_PREFIX, getToken, get, getUserInfo } from '@/utils/api.js';
-import { getUserProfile } from '@/api/auth.js';
+import { BASE_URL, getToken, get, post } from '@/utils/api.js';
 
 /**
- * 编排接口：人脸核验 + 情绪识别（上传图片，返回 probeImageUrl 便于回看）
- * POST /student/emotion/verify-and-judge
- * @param {string} filePath 本地图片临时路径
+ * 拼接 multipart 上传 URL（网关去掉前缀后映射到 `/emotion/**`，客户端须带 `/student`）
  * @param {Object} [opts]
- * @param {string} [opts.device] 设备标识（query）
- * @param {string} [opts.selfEmotionType] 自评情绪类型（可选）
- * @param {string|number} [opts.selfEmotionScore] 自评情绪分（可选）
- * @param {string} [opts.emotionDesc] 情绪描述（可选）
- * @param {string} [opts.suggestion] 建议/想法（可选）
- * @returns {Promise<any>} 后端 R<VO>
+ * @param {string} [opts.device] query
+ * @param {string|number} [opts.faceVerifyRecordId] query（AI 识别步骤必填，来自刷脸接口返回）
  */
-export function verifyAndJudge(filePath, opts = {}) {
-  const token = getToken();
+function buildStudentEmotionUploadUrl(pathAfterStudentEmotion, opts = {}) {
   const q = [];
   if (opts.device) q.push(`device=${encodeURIComponent(String(opts.device))}`);
-  const url = `${BASE_URL}${API_PREFIX}/student/emotion/verify-and-judge${q.length ? `?${q.join('&')}` : ''}`;
+  if (opts.faceVerifyRecordId != null && opts.faceVerifyRecordId !== '') {
+    q.push(`faceVerifyRecordId=${encodeURIComponent(String(opts.faceVerifyRecordId))}`);
+  }
+  const suffix = q.length ? `?${q.join('&')}` : '';
+  return `${BASE_URL}/student/emotion/${pathAfterStudentEmotion}${suffix}`;
+}
 
+function uploadEmotionMultipart(url, filePath, formData = {}) {
+  const token = getToken();
   return new Promise((resolve, reject) => {
     uni.uploadFile({
       url,
       filePath,
       name: 'file',
-      formData: {
-        ...(opts.selfEmotionType ? { selfEmotionType: String(opts.selfEmotionType) } : {}),
-        ...(opts.selfEmotionScore !== undefined && opts.selfEmotionScore !== null && opts.selfEmotionScore !== ''
-          ? { selfEmotionScore: String(opts.selfEmotionScore) }
-          : {}),
-        ...(opts.emotionDesc ? { emotionDesc: String(opts.emotionDesc) } : {}),
-        ...(opts.suggestion ? { suggestion: String(opts.suggestion) } : {}),
-      },
+      formData,
       header: {
-        'Authorization': token ? `Bearer ${token}` : ''
+        Authorization: token ? `Bearer ${token}` : ''
       },
       success: (res) => {
         try {
@@ -49,48 +41,256 @@ export function verifyAndJudge(filePath, opts = {}) {
   });
 }
 
+/** multipart：刷脸核验主路径 POST `/emotion/face/verify` */
+export function uploadFaceVerify(filePath, opts = {}) {
+  const url = buildStudentEmotionUploadUrl('face/verify', opts);
+  return uploadEmotionMultipart(url, filePath);
+}
+
 /**
- * 与 pig-ui 管理端一致：按用户分页查询情绪识别记录
- * GET /admin/record/emotion/user/{userId}/page?current=&size=
- * @param {{ current?: number, size?: number, userId?: string|number }} params
- * @returns {Promise<{ code?: number, data?: { records: any[], total: number, current?: number, size?: number } }>}
+ * multipart：POST `/emotion/ai-judge` 的图片识别流程。
+ * 后端通常要求携带刷脸产生的 **faceVerifyRecordId**（与 JSON 手工落库同路径，靠 Content-Type 区分）。
+ */
+export function uploadAiJudgeMultipart(filePath, opts = {}) {
+  const url = buildStudentEmotionUploadUrl('ai-judge', opts);
+  const fd = {};
+  if (opts.faceVerifyRecordId != null && opts.faceVerifyRecordId !== '') {
+    fd.faceVerifyRecordId = String(opts.faceVerifyRecordId);
+  }
+  return uploadEmotionMultipart(url, filePath, fd);
+}
+
+/**
+ * 从刷脸接口 R 数据里解析人脸核验记录 ID，供第二步 AI 上传使用。
+ */
+export function extractFaceVerifyRecordId(faceRaw) {
+  if (faceRaw == null) return undefined;
+  const root = faceRaw.data !== undefined ? faceRaw.data : faceRaw;
+  const fv = root.faceVerify ?? root.faceVerifyVO ?? root;
+  const candidates = [
+    fv.faceVerifyRecordId,
+    fv.faceRecordId,
+    root.faceVerifyRecordId,
+    root.faceRecordId,
+    fv.recordId,
+    root.recordId,
+    fv.id,
+    root.id
+  ];
+  for (const v of candidates) {
+    if (v != null && v !== '') return v;
+  }
+  return undefined;
+}
+
+/**
+ * JSON：新增人脸识别记录 POST `/emotion/face-record`
+ * @param {Record<string, any>} body FaceRecognitionRecord
+ */
+export function createFaceRecognitionRecord(body) {
+  return post('/student/emotion/face-record', body);
+}
+
+/**
+ * JSON：新增 AI 情绪评估记录 POST `/emotion/ai-judge`
+ * @param {Record<string, any>} body EmotionAiJudge
+ */
+export function createEmotionAiJudgeRecord(body) {
+  return post('/student/emotion/ai-judge', body);
+}
+
+/**
+ * JSON：新增学生情绪自评 POST `/emotion/self-assessment`
+ * @param {Record<string, any>} body EmotionSelfAssessment
+ */
+export function createEmotionSelfAssessmentRecord(body) {
+  return post('/student/emotion/self-assessment', body);
+}
+
+/**
+ * 合并 multipart：POST `/emotion/verify-and-judge`（Swagger：一次调用人脸核验 + 情绪识别并落库）。
+ * formData 可带自评字段（若后端支持在同一次请求里写入）。
+ */
+export function uploadVerifyAndJudgeMerged(filePath, opts = {}) {
+  const url = buildStudentEmotionUploadUrl('verify-and-judge', opts);
+  const fd = {};
+  if (opts.selfEmotionType) fd.selfEmotionType = String(opts.selfEmotionType);
+  if (opts.selfEmotionScore !== undefined && opts.selfEmotionScore !== null && opts.selfEmotionScore !== '') {
+    fd.selfEmotionScore = String(opts.selfEmotionScore);
+  }
+  if (opts.emotionDesc) fd.emotionDesc = String(opts.emotionDesc);
+  if (opts.suggestion) fd.suggestion = String(opts.suggestion);
+  return uploadEmotionMultipart(url, filePath, fd);
+}
+
+/**
+ * 两步备选：先 face/verify，再带 faceVerifyRecordId 调 ai-judge（旧编排；后端未提供合并接口时使用）。
+ */
+export async function verifyAndJudgeTwoStep(filePath, opts = {}) {
+  const faceRaw = await uploadFaceVerify(filePath, opts);
+  const faceOk = faceRaw && (faceRaw.code === 0 || faceRaw.code === 200);
+  const faceInner = faceRaw?.data !== undefined ? faceRaw.data : faceRaw;
+
+  if (!faceOk) {
+    return {
+      code: faceRaw?.code ?? 1,
+      msg: faceRaw?.msg,
+      data: {
+        faceVerify: faceInner?.faceVerify ?? faceInner,
+        emotionJudge: null,
+        _face: faceInner,
+        _ai: null
+      }
+    };
+  }
+
+  const faceVerifyRecordId = extractFaceVerifyRecordId(faceRaw);
+  if (faceVerifyRecordId == null || faceVerifyRecordId === '') {
+    return {
+      code: 1,
+      msg: '刷脸成功但未返回 faceVerifyRecordId，无法发起 AI 识别',
+      data: {
+        faceVerify: faceInner?.faceVerify ?? faceInner,
+        emotionJudge: null,
+        _face: faceInner,
+        _ai: null
+      }
+    };
+  }
+
+  const aiRaw = await uploadAiJudgeMultipart(filePath, {
+    ...opts,
+    faceVerifyRecordId
+  });
+  const aiOk = aiRaw && (aiRaw.code === 0 || aiRaw.code === 200);
+  const aiInner = aiRaw?.data !== undefined ? aiRaw.data : aiRaw;
+
+  return {
+    code: aiOk ? (aiRaw.code ?? faceRaw.code ?? 0) : (aiRaw?.code ?? 1),
+    msg: aiRaw?.msg ?? faceRaw?.msg,
+    data: {
+      faceVerify: faceInner?.faceVerify ?? faceInner,
+      emotionJudge: aiInner?.emotionJudge ?? aiInner,
+      _face: faceInner,
+      _ai: aiInner
+    }
+  };
+}
+
+/**
+ * 首页拍照：默认走 **合并接口** `verify-and-judge`；与 Swagger「一次调用：人脸核验+情绪识别（自动落库）」一致。
+ * @param {Object} [opts] selfEmotionType、selfEmotionScore、emotionDesc、suggestion、device
+ */
+export async function verifyAndJudge(filePath, opts = {}) {
+  const merged = await uploadVerifyAndJudgeMerged(filePath, opts);
+  const inner = merged?.data !== undefined ? merged.data : merged;
+  return {
+    code: merged?.code ?? 1,
+    msg: merged?.msg,
+    data: {
+      faceVerify: inner?.faceVerify ?? inner,
+      emotionJudge: inner?.emotionJudge ?? inner,
+      _merged: inner
+    }
+  };
+}
+
+/**
+ * 从 verify-and-judge / 两步编排返回里解析人脸核验记录 ID（供自评关联等）。
+ */
+export function extractFaceVerifyRecordIdFromEmotionFlow(resultData) {
+  if (!resultData || typeof resultData !== 'object') return undefined;
+  const merged = resultData._merged ?? resultData;
+  return extractFaceVerifyRecordId({ data: merged });
+}
+
+/**
+ * 从编排或 AI 返回里尽量取出 emotion_ai_judge 主键，供自评关联。
+ * 合并接口字段名因版本可能挂在 emotionJudge / VO / 根级，这里多路径兼容。
+ */
+export function extractAiJudgeId(resultData) {
+  if (!resultData || typeof resultData !== 'object') return undefined;
+  const merged = resultData._merged;
+  const ej =
+    merged?.emotionJudge ??
+    merged?.emotionJudgeVO ??
+    merged?.emotionJudgeResult ??
+    resultData._ai ??
+    resultData.emotionJudge ??
+    resultData.emotionJudgeVO ??
+    resultData;
+
+  const candidates = [
+    merged?.aiJudgeId,
+    merged?.emotionAiJudgeId,
+    ej?.id,
+    ej?.aiJudgeId,
+    ej?.emotionAiJudgeId,
+    ej?.emotionAiJudge?.id,
+    ej?.recordId,
+    resultData.emotionJudge?.id,
+    merged?.emotionJudge?.id
+  ];
+  for (const v of candidates) {
+    if (v != null && v !== '') return v;
+  }
+  return undefined;
+}
+
+/**
+ * 是否应提交自评 JSON：合并接口成功、刷脸通过、或 AI 情绪已成功（字段兼容）
+ */
+export function shouldSubmitSelfAssessment(resultData, rOk) {
+  if (!resultData || typeof resultData !== 'object') return !!rOk;
+  const merged = resultData._merged ?? {};
+  const fv = resultData.faceVerify ?? merged.faceVerify ?? merged.faceVerifyVO;
+  const ej = resultData.emotionJudge ?? merged.emotionJudge ?? merged.emotionJudgeVO;
+
+  const facePassed =
+    fv?.passed === true ||
+    fv?.passed === 'true' ||
+    fv?.success === true ||
+    merged?.facePassed === true;
+
+  const emotionOk = ej?.success === true || ej?.success === 'true';
+
+  return !!(rOk || facePassed || emotionOk);
+}
+
+/**
+ * 本人情绪识别分页（pig-student-biz）
+ * GET `/student/record/me/emotion/page?current=&size=` —— 无 userId 路径段，当前用户由 Token 确定；
+ * 网关去掉第一段前缀后映射 `/record/me/emotion/page`，合并人脸图逻辑与 UPMS `/record/emotion/user/{userId}/page` 一致。
  */
 export async function fetchMyEmotionRecordPage(params = {}) {
-  const { current = 1, size = 10, userId: explicitId } = params;
-  let userId = explicitId;
-  if (userId == null || userId === '') {
-    const u = getUserInfo();
-    if (u) {
-      userId = u.userId ?? u.id;
-    }
+  const { current = 1, size = 10 } = params;
+  return get('/student/record/me/emotion/page', { current, size });
+}
+
+/**
+ * 本人情绪自评分页（emotion_self_assessment）
+ * GET `/student/record/me/self-assessment/page`
+ * Query：current、size；可选 selfEmotionType；startTime/endTime（yyyy-MM-dd HH:mm:ss）
+ */
+export function fetchMySelfAssessmentPage(params = {}) {
+  const {
+    current = 1,
+    size = 10,
+    selfEmotionType,
+    startTime,
+    endTime,
+  } = params;
+  const q = { current, size };
+  if (selfEmotionType != null && String(selfEmotionType).trim() !== '') {
+    q.selfEmotionType = selfEmotionType;
   }
-  if (userId == null || userId === '') {
-    try {
-      const res = await getUserProfile();
-      if (res && (res.code === 0 || res.code === 200)) {
-        const d = res.data || res;
-        const b = d.base || d;
-        userId = b.userId ?? b.id ?? b.sysUserId;
-      }
-    } catch (e) {
-      // ignore
-    }
-  }
-  if (userId == null || userId === '') {
-    return Promise.reject({ code: 1, msg: '未获取到用户编号，请重新登录' });
-  }
-  return get(
-    `/record/emotion/user/${encodeURIComponent(String(userId))}/page`,
-    { current, size }
-  );
+  if (startTime) q.startTime = startTime;
+  if (endTime) q.endTime = endTime;
+  return get('/student/record/me/self-assessment/page', q);
 }
 
 /**
  * 单条情绪记录里「识别/探测图」地址兼容。
- * 管理端/库表常用 judgeImageUrl；部分链路（如 verify-and-judge 回包）会叫 probeImageUrl。
- * 若后端返回相对路径，小程序 <image> 需补全为可访问的绝对地址。
- * @param {Record<string, any>|null|undefined} row
- * @returns {string}
  */
 export function resolveEmotionRecordImageUrl(row) {
   if (!row || typeof row !== 'object') return '';
@@ -115,7 +315,19 @@ export function resolveEmotionRecordImageUrl(row) {
 }
 
 export default {
+  uploadFaceVerify,
+  uploadAiJudgeMultipart,
+  uploadVerifyAndJudgeMerged,
+  verifyAndJudgeTwoStep,
+  createFaceRecognitionRecord,
+  createEmotionAiJudgeRecord,
+  createEmotionSelfAssessmentRecord,
   verifyAndJudge,
+  extractFaceVerifyRecordId,
+  extractFaceVerifyRecordIdFromEmotionFlow,
+  extractAiJudgeId,
+  shouldSubmitSelfAssessment,
   fetchMyEmotionRecordPage,
+  fetchMySelfAssessmentPage,
   resolveEmotionRecordImageUrl
 };

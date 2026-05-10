@@ -6,9 +6,20 @@
 // 基础配置
 // 后端地址来自 pig-ui 项目配置：http://127.0.0.1:9999
 export const BASE_URL = 'http://127.0.0.1:9999';
-// 网关前缀：你的接口对外暴露为 /admin/xxx
-export const API_PREFIX = '/admin';
+/** 默认不在 BASE_URL 后自动拼接前缀；需要网关 /admin 的接口请在 url 里写全路径，如 `/admin/school-org/...` */
+export const API_PREFIX = '';
 const TIMEOUT = 10000; // 请求超时时间 (毫秒)
+
+/**
+ * @param {string} url 请求路径（不含 BASE_URL）
+ * @param {string|undefined|null} explicit 调用方传入的 pathPrefix；一般不传。仅当要临时覆盖时才传（极少用）
+ */
+function resolvePathPrefix(url, explicit) {
+  if (explicit != null) {
+    return explicit;
+  }
+  return API_PREFIX;
+}
 
 /**
  * 封装统一的请求方法
@@ -17,15 +28,14 @@ const TIMEOUT = 10000; // 请求超时时间 (毫秒)
  * @param {string} options.method - 请求方法 (GET/POST/PUT/DELETE)
  * @param {Object} options.data - 请求参数
  * @param {Object} options.header - 请求头
- * @param {string} [options.pathPrefix] - 路径前缀。默认与 API_PREFIX（/admin）拼接；传空串 '' 表示不拼 /admin，用于与 Apifox 一致的 /auth/... 等根路径
+ * @param {string} [options.pathPrefix] - 可选路径前缀覆盖（默认不拼前缀；管理端接口请写 url=/admin/...）
  * @returns {Promise} - 返回 Promise 对象
  */
 function request(options) {
   return new Promise((resolve, reject) => {
     // 获取 Token
     const token = getToken();
-    // 传 '' 表示根路径下直连（如 /auth/...）；未传、传 null 则默认走 /admin
-    const pathPrefix = options.pathPrefix == null ? API_PREFIX : options.pathPrefix;
+    const pathPrefix = resolvePathPrefix(options.url, options.pathPrefix);
     const requestPath = String(options.url || '');
 
     // 构建请求头
@@ -106,7 +116,7 @@ function request(options) {
  * @param {string} url - 请求地址
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
- * @param {string} [pathPrefix] - 可选。传 '' 时不拼 /admin，用于 POST /auth/...（与 Apifox 基地址 + 路径一致）
+ * @param {string} [pathPrefix] - 可选覆盖前缀（默认见 API_PREFIX）
  * @returns {Promise} - 返回 Promise 对象
  */
 export function post(url, data = {}, header = {}, pathPrefix) {
@@ -124,7 +134,7 @@ export function post(url, data = {}, header = {}, pathPrefix) {
  * @param {string} url - 请求地址
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
- * @param {string} [pathPrefix] - 可选。传 '' 时不拼 /admin
+ * @param {string} [pathPrefix] - 可选覆盖前缀
  * @returns {Promise} - 返回 Promise 对象
  */
 export function get(url, data = {}, header = {}, pathPrefix) {
@@ -142,7 +152,7 @@ export function get(url, data = {}, header = {}, pathPrefix) {
  * @param {string} url - 请求地址
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
- * @param {string} [pathPrefix] - 可选。传 '' 时不拼 /admin
+ * @param {string} [pathPrefix] - 可选覆盖前缀
  * @returns {Promise} - 返回 Promise 对象
  */
 export function put(url, data = {}, header = {}, pathPrefix) {
