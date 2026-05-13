@@ -32,6 +32,14 @@
       }
     },
     {
+      "path": "pages/calendar/emotion-records",
+      "style": {
+        "navigationBarTitleText": "情绪识别记录",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/action/index",
       "style": {
         "navigationBarTitleText": "行动",
@@ -54,6 +62,12 @@
       }
     },
     {
+      "path": "pages/profile/face-info",
+      "style": {
+        "navigationBarTitleText": "人脸信息"
+      }
+    },
+    {
       "path": "pages/profile/edit-nickname",
       "style": {
         "navigationBarTitleText": "更改昵称"
@@ -69,6 +83,12 @@
       "path": "pages/profile/edit-avatar",
       "style": {
         "navigationBarTitleText": "更改头像"
+      }
+    },
+    {
+      "path": "pages/profile/edit-face",
+      "style": {
+        "navigationBarTitleText": "上传人脸信息"
       }
     },
     {

@@ -209,6 +209,14 @@ watch(
 		deep: true,
 	}
 );
+// 路由表（含 meta.icon）更新后重算侧栏；仅 deep watch 全 store 在部分情况下不会随 routesList 替换而刷新
+watch(
+	() => routesList.value,
+	() => {
+		setFilterRoutes();
+	},
+	{ deep: true }
+);
 
 </script>
 

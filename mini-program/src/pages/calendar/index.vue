@@ -1,5 +1,9 @@
 <template>
   <view class="record-page">
+    <view class="action-row">
+      <button class="btn-emotion-list" @click="goEmotionRecords">查看我的情绪识别记录</button>
+    </view>
+
     <view class="month-header">
       <text class="arrow">‹</text>
       <text class="month-title">2026年1月</text>
@@ -44,6 +48,10 @@
 </template>
 
 <script setup>
+const goEmotionRecords = () => {
+  uni.navigateTo({ url: '/pages/calendar/emotion-records' });
+};
+
 const weekDays = ['1', '2', '3', '4', '5', '6', '7'];
 const moodEmoji = { happy: '🙂', surprise: '✨', calm: '😌', sad: '😢', hard: '☹️' };
 const moodOrder = ['happy', 'sad', 'surprise', 'calm', 'hard'];
@@ -55,6 +63,20 @@ const calendarCells = Array.from({ length: 31 }, (_, i) => ({
 
 <style scoped>
 .record-page { min-height: 100vh; background: #d7efed; padding: 20rpx; box-sizing: border-box; }
+.action-row { margin-bottom: 20rpx; }
+.btn-emotion-list {
+  width: 100%;
+  height: 80rpx;
+  line-height: 80rpx;
+  background: linear-gradient(135deg, #3db89c 0%, #2a9d86 100%);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 600;
+  border-radius: 40rpx;
+  border: none;
+  box-shadow: 0 8rpx 20rpx rgba(42, 157, 134, 0.35);
+}
+.btn-emotion-list::after { border: none; }
 .month-header { display: flex; align-items: center; justify-content: space-between; padding: 12rpx 10rpx 18rpx; }
 .arrow { font-size: 38rpx; color: #7d8f99; width: 40rpx; text-align: center; }
 .month-title { font-size: 38rpx; font-weight: 700; color: #243746; }

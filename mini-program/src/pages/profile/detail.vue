@@ -8,6 +8,13 @@
           <text class="arrow">›</text>
         </view>
       </view>
+      <view class="list-cell clickable" @click="go('/pages/profile/face-info')">
+        <text class="cell-label">人脸信息</text>
+        <view class="cell-content">
+          <text class="cell-value">{{ userInfo.faceUrl ? '已录入' : '未录入' }}</text>
+          <text class="arrow">›</text>
+        </view>
+      </view>
       <view class="list-cell clickable" @click="go('/pages/profile/edit-nickname')">
         <text class="cell-label">昵称</text>
         <view class="cell-content">
@@ -85,6 +92,7 @@ import { getUserProfile } from '@/api/auth.js';
 
 const userInfo = reactive({
   avatarUrl: '',
+  faceUrl: '',
   nickname: '加载中...',
   email: '加载中...',
   name: '加载中...',
@@ -102,14 +110,6 @@ const go = (url) => {
   uni.navigateTo({ url });
 };
 
-const pickName = (...vals) => {
-  for (const v of vals) {
-    const s = String(v ?? '').trim();
-    if (s && s !== 'null' && s !== 'undefined') return s;
-  }
-  return '';
-};
-
 /**
  * 加载用户详细信息
  */
@@ -122,16 +122,24 @@ const loadUserProfile = async () => {
       
       // 更新页面数据 - 根据实际返回字段映射
       userInfo.avatarUrl = data.base?.avatarUrl || '';
+      userInfo.faceUrl =
+        data?.faceUrl ||
+        data?.faceImageUrl ||
+        data?.face_image_url ||
+        data.base?.faceUrl ||
+        data.base?.faceImageUrl ||
+        data.base?.face_image_url ||
+        '';
       userInfo.nickname = data.base?.nickname || data.base?.realName || '暂无昵称';
       userInfo.email = data.base?.email || '暂无邮箱';
-      userInfo.name = data.base.realName || data.base.nickname || '暂无数据';
+      userInfo.name = data.base?.realName || data.base?.nickname || '暂无数据';
       userInfo.studentId = data.studentInfo?.studentCode || '暂无数据';
-      userInfo.phone = data.base.phone || '暂无数据';
-      // 组织信息：优先展示名称（若后端返回），否则回退到 ID
-      userInfo.college = pickName(data.studentInfo?.collegeName, data.studentInfo?.collegeLabel, data.studentInfo?.college, data.studentInfo?.collegeId) || '暂无数据';
-      userInfo.major = pickName(data.studentInfo?.majorName, data.studentInfo?.majorLabel, data.studentInfo?.major, data.studentInfo?.majorId) || '暂无数据';
-      userInfo.className = pickName(data.studentInfo?.className, data.studentInfo?.clazzName, data.studentInfo?.classLabel, data.studentInfo?.classId) || '暂无数据';
-      userInfo.grade = pickName(data.studentInfo?.gradeName, data.studentInfo?.gradeLabel, data.studentInfo?.gradeId) || '暂无数据';
+      userInfo.phone = data.base?.phone || '暂无数据';
+      // StudentProfileVO：学院/专业/班级/年级名称由 pig-student-biz 直接返回
+      userInfo.college = data.collegeName || '暂无数据';
+      userInfo.major = data.majorName || '暂无数据';
+      userInfo.className = data.className || '暂无数据';
+      userInfo.grade = data.gradeName || '暂无数据';
     } else {
       uni.showToast({
         title: res.msg || '获取信息失败',
