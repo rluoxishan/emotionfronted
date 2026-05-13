@@ -25,7 +25,7 @@ function resolvePathPrefix(url, explicit) {
  * 封装统一的请求方法
  * @param {Object} options - 请求配置项
  * @param {string} options.url - 请求地址
- * @param {string} options.method - 请求方法 (GET/POST/PUT/DELETE)
+ * @param {string} options.method - 请求方法 (GET/POST/PUT/PATCH/DELETE)
  * @param {Object} options.data - 请求参数
  * @param {Object} options.header - 请求头
  * @param {string} [options.pathPrefix] - 可选路径前缀覆盖（默认不拼前缀；管理端接口请写 url=/admin/...）
@@ -166,6 +166,24 @@ export function put(url, data = {}, header = {}, pathPrefix) {
 }
 
 /**
+ * PATCH 请求方法
+ * @param {string} url - 请求地址
+ * @param {Object} data - 请求参数
+ * @param {Object} header - 请求头
+ * @param {string} [pathPrefix] - 可选覆盖前缀
+ * @returns {Promise} - 返回 Promise 对象
+ */
+export function patch(url, data = {}, header = {}, pathPrefix) {
+  return request({
+    url,
+    method: 'PATCH',
+    data,
+    header,
+    pathPrefix
+  });
+}
+
+/**
  * 存储访问令牌
  * @param {string} token - 访问令牌
  */
@@ -217,6 +235,7 @@ export default {
   post,
   get,
   put,
+  patch,
   setToken,
   getToken,
   clearToken,
