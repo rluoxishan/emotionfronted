@@ -96,7 +96,7 @@ export const importCustomUsers = (
 		method: 'post',
 		data: formData,
 		params,
-		headers: { 'Content-Type': 'multipart/form-data' },
+		// 勿手动写 multipart/form-data：缺少 boundary 时服务端无法解析；交给 axios 自动带 boundary
 	});
 };
 

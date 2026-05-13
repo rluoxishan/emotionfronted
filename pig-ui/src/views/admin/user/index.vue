@@ -313,6 +313,39 @@
 			</template>
 		</el-dialog>
 
+		<el-dialog
+			v-model="importResultDialog.visible"
+			:title="importResultDialog.title"
+			width="640px"
+			:close-on-click-modal="false"
+			destroy-on-close
+			class="import-result-dialog"
+		>
+			<div v-if="importResultDialog.summaryText" class="import-result-summary">{{ importResultDialog.summaryText }}</div>
+			<el-alert
+				v-if="!importResultDialog.failures.length && importResultDialog.failed > 0"
+				type="warning"
+				:closable="false"
+				show-icon
+				class="mb12"
+				title="后端未返回逐行失败明细，请根据 Excel 与接口文档核对，或查看服务端日志。"
+			/>
+			<el-scrollbar v-else max-height="440px" class="import-fail-scrollbar">
+				<ul class="import-fail-list">
+					<li v-for="(item, idx) in importResultDialog.failures" :key="idx" class="import-fail-item">
+						<div class="import-fail-head">
+							<span class="import-fail-row">{{ item.rowLabel }}</span>
+							<el-tag v-if="item.field" size="small" type="danger" effect="plain" class="import-fail-field">{{ item.field }}</el-tag>
+						</div>
+						<div class="import-fail-reason">{{ item.reason }}</div>
+					</li>
+				</ul>
+			</el-scrollbar>
+			<template #footer>
+				<el-button type="primary" @click="closeImportResultDialog">知道了</el-button>
+			</template>
+		</el-dialog>
+
 		<el-dialog v-model="roleDialog.visible" :title="$t('customUser.assignRolesTitle')" width="520px" :close-on-click-modal="false" destroy-on-close>
 			<el-form label-width="90px">
 				<el-form-item :label="$t('customUser.realName')">
@@ -419,6 +452,66 @@ const importDialog = reactive({
 	dryRun: false,
 });
 
+type ImportFailRow = { rowLabel: string; field: string; reason: string };
+
+const importResultDialog = reactive({
+	visible: false,
+	title: '导入失败明细',
+	summaryText: '' as string,
+	failed: 0,
+	failures: [] as ImportFailRow[],
+});
+
+/** 从后端失败项中解析「Excel 物理行号」（表头为第 1 行，首条数据多为第 2 行） */
+function pickPositiveExcelRow(f: any): number | null {
+	const keys = ['rowNum', 'rowIndex', 'lineNum', 'line', 'excelRow', 'sheetRow'];
+	for (const k of keys) {
+		const n = Number(f?.[k]);
+		if (Number.isFinite(n) && n > 0) return Math.trunc(n);
+	}
+	// `row` 易与列名、其它语义冲突，仅在为正数且 field 未占用「row」作列名时采用
+	const rawField = String(f?.field ?? f?.column ?? '').trim().toLowerCase();
+	if (rawField !== 'row') {
+		const n = Number(f?.row);
+		if (Number.isFinite(n) && n > 0) return Math.trunc(n);
+	}
+	return null;
+}
+
+/** 兼容多种后端返回结构，提取逐行失败原因 */
+function normalizeImportFailures(raw: any): ImportFailRow[] {
+	let root: any = raw;
+	if (root?.data && typeof root.data === 'object' && !Array.isArray(root.data) && Array.isArray(root.data.failures)) {
+		root = root.data;
+	}
+	if (root?.data && typeof root.data === 'object' && !Array.isArray(root.data) && Array.isArray(root.data.failures)) {
+		root = root.data;
+	}
+	const list =
+		root?.failures ??
+		root?.failureList ??
+		root?.failureDetails ??
+		root?.errorList ??
+		root?.errors ??
+		(Array.isArray(root) ? root : null);
+	if (!Array.isArray(list)) return [];
+	return list.map((f: any, i: number) => {
+		const excelRow = pickPositiveExcelRow(f);
+		const rowLabel = excelRow != null ? `第 ${excelRow} 行` : `第 ${i + 1} 条失败`;
+		let field = String(f?.field ?? f?.column ?? f?.fieldName ?? '').trim();
+		if (field.toLowerCase() === 'row') field = '';
+		const reason = String(f?.reason ?? f?.msg ?? f?.message ?? f?.error ?? f?.errorMsg ?? '失败').trim() || '失败';
+		return { rowLabel, field, reason };
+	});
+}
+
+const closeImportResultDialog = () => {
+	importResultDialog.visible = false;
+	importResultDialog.failures = [];
+	importResultDialog.summaryText = '';
+	importResultDialog.failed = 0;
+};
+
 const openImportDialog = () => {
 	importDialog.visible = true;
 	importDialog.uploading = false;
@@ -459,18 +552,26 @@ const submitImport = async () => {
 		const total = data?.total ?? 0;
 		const success = data?.success ?? 0;
 		const failed = data?.failed ?? 0;
-		useMessage().success(`导入完成：共 ${total} 行，成功 ${success}，失败 ${failed}`);
-		if (failed > 0 && Array.isArray(data?.failures) && data.failures.length > 0) {
-			const lines = data.failures
-				.slice(0, 200)
-				.map((f: any) => `第 ${f?.rowNum ?? f?.row ?? '-'} 行：${f?.field ? `[${f.field}] ` : ''}${f?.reason || f?.msg || '失败'}`)
-				.join('\n');
-			useMessageBox()
-				.alert(lines, '失败明细（最多展示 200 条）', { confirmButtonText: '知道了', customClass: 'import-failures-box' })
-				.catch(() => {});
+		const summaryLine = `共 ${total} 行，成功 ${success}，失败 ${failed}`;
+		if (failed > 0 && success > 0) {
+			useMessage().warning(`导入结束：${summaryLine}`);
+		} else if (failed > 0 && success === 0) {
+			useMessage().error(`导入失败：${summaryLine}`);
+		} else {
+			useMessage().success(`导入完成：${summaryLine}`);
 		}
-		importDialog.visible = false;
-		getDataList(false);
+		if (failed > 0) {
+			const failures = normalizeImportFailures(data).slice(0, 500);
+			importResultDialog.title = failed === total ? '导入失败明细' : '部分行导入失败';
+			importResultDialog.summaryText = summaryLine;
+			importResultDialog.failed = failed;
+			importResultDialog.failures = failures;
+			importResultDialog.visible = true;
+		}
+		if (success > 0) {
+			importDialog.visible = false;
+			getDataList(false);
+		}
 	} catch (err: any) {
 		useMessage().error(err?.msg || '导入失败');
 	} finally {
@@ -478,15 +579,35 @@ const submitImport = async () => {
 	}
 };
 
+const parseExportErrorMessage = async (err: any): Promise<string> => {
+	if (err?.msg) return String(err.msg);
+	if (err?.data?.msg) return String(err.data.msg);
+	// axios 拦截器可能把 error.response.data 直接 reject 出来；blob 场景下常为 JSON 错误体
+	if (err instanceof Blob) {
+		try {
+			const t = await err.text();
+			const j = JSON.parse(t);
+			if (j?.msg) return String(j.msg);
+			if (j?.message) return String(j.message);
+		} catch {
+			/* ignore */
+		}
+		return '导出失败（服务器返回异常，请查看后端日志）';
+	}
+	return '导出失败';
+};
+
 const handleExport = () => {
 	if (!selectObjs.value?.length) {
 		useMessage().warning('请先勾选需要导出的用户');
 		return;
 	}
-	const q: Record<string, any> = { ...(state.queryForm as any) };
-	// 路由场景锁定的 userType 也要带上，确保导出范围一致
-	if (routeScopedUserType.value) q.userType = routeScopedUserType.value;
-	// 优先只导出勾选的 userId（若后端未实现该参数，会自动退化为“按筛选条件导出”）
+	const raw: Record<string, any> = { ...(state.queryForm as any) };
+	if (routeScopedUserType.value) raw.userType = routeScopedUserType.value;
+	const q = mapCustomUserQueryToBackend(raw);
+	for (const k of Object.keys(q)) {
+		if (q[k] === '' || q[k] === null || q[k] === undefined) delete q[k];
+	}
 	q.userIds = [...selectObjs.value];
 
 	const ts = new Date();
@@ -498,7 +619,10 @@ const handleExport = () => {
 
 	exportCustomUsers(q)
 		.then((blob: any) => handleBlobFile(blob, fileName))
-		.catch((err: any) => useMessage().error(err?.msg || '导出失败'));
+		.catch(async (err: any) => {
+			const msg = await parseExportErrorMessage(err);
+			useMessage().error(msg);
+		});
 };
 
 const orgMaps = reactive({
@@ -857,20 +981,9 @@ async function mergeOrgLabels(records: any[]) {
 	}
 }
 
-const pageListWithOrg = async (params: any) => {
-	await ensureDataScopeLoaded();
+/** 与列表请求 customUserPage 一致：将查询表单映射为后端 CustomUserPageQuery 可绑定的字段 */
+function mapCustomUserQueryToBackend(params: Record<string, any>) {
 	const p = { ...params };
-	const rawCurrent = Number(p.current ?? 1);
-	const rawSize = Number(p.size ?? 10);
-	const selectedCollege = p.studentCollegeId;
-	const selectedMajor = p.studentMajorId;
-	const selectedClass = p.studentClassId;
-	const extraFilters = {
-		gender: p.gender,
-		nickname: p.nickname,
-		status: p.status,
-		workCode: p.workCode,
-	};
 	if (p.workCode) {
 		const codeKeyword = String(p.workCode).trim();
 		p.code = codeKeyword;
@@ -894,6 +1007,23 @@ const pageListWithOrg = async (params: any) => {
 	delete p.collegeId;
 	delete p.majorId;
 	delete p.classId;
+	return p;
+}
+
+const pageListWithOrg = async (params: any) => {
+	await ensureDataScopeLoaded();
+	const rawCurrent = Number(params.current ?? 1);
+	const rawSize = Number(params.size ?? 10);
+	const selectedCollege = params.studentCollegeId;
+	const selectedMajor = params.studentMajorId;
+	const selectedClass = params.studentClassId;
+	const extraFilters = {
+		gender: params.gender,
+		nickname: params.nickname,
+		status: params.status,
+		workCode: params.workCode,
+	};
+	const p = mapCustomUserQueryToBackend(params);
 
 	const needOrgFilter =
 		(selectedCollege != null && selectedCollege !== '') ||
@@ -1307,12 +1437,52 @@ const currentPageTypeLabel = computed(() => {
 		margin-top: 10px;
 	}
 
-	:deep(.import-failures-box .el-message-box__message) {
-		white-space: pre-wrap;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-		font-size: 12px;
-		line-height: 1.6;
+	.import-result-summary {
+		font-size: 14px;
+		color: #303133;
+		margin-bottom: 12px;
+		padding: 10px 12px;
+		background: #fef0f0;
+		border: 1px solid #fde2e2;
+		border-radius: 8px;
 	}
+	.import-fail-scrollbar {
+		border: 1px solid #ebeef5;
+		border-radius: 8px;
+	}
+	.import-fail-list {
+		list-style: none;
+		margin: 0;
+		padding: 8px 0;
+	}
+	.import-fail-item {
+		padding: 10px 14px;
+		border-bottom: 1px solid #f0f0f0;
+	}
+	.import-fail-item:last-child {
+		border-bottom: none;
+	}
+	.import-fail-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 6px;
+	}
+	.import-fail-row {
+		font-weight: 600;
+		color: #c45656;
+		font-size: 13px;
+	}
+	.import-fail-reason {
+		font-size: 13px;
+		color: #606266;
+		line-height: 1.55;
+		word-break: break-word;
+	}
+	.mb12 {
+		margin-bottom: 12px;
+	}
+
 	.result-type-tip {
 		display: inline-flex;
 		align-items: center;
