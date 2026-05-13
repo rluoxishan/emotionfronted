@@ -40,10 +40,11 @@
       }
     },
     {
-      "path": "pages/action/index",
+      "path": "pages/action/action",
       "style": {
         "navigationBarTitleText": "行动",
         "navigationBarBackgroundColor": "#EDEDED",
+         "enablePullDownRefresh": true,
         "navigationBarTextStyle": "black"
       }
     },
@@ -135,7 +136,7 @@
         "selectedIconPath": "static/logo.png"
       },
       {
-        "pagePath": "pages/action/index",
+        "pagePath": "pages/action/action",
         "text": "行动",
         "iconPath": "static/logo.png",
         "selectedIconPath": "static/logo.png"
