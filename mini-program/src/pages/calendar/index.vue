@@ -1,112 +1,272 @@
 <template>
-  <view class="record-page">
-    <view class="action-row">
-      <button class="btn-emotion-list" @click="goEmotionRecords">查看我的情绪识别记录</button>
-    </view>
-
-    <view class="month-header">
+  <view class="stat-page">
+    
+    <view class="header-nav">
       <text class="arrow">‹</text>
-      <text class="month-title">2026年1月</text>
+      <text class="title">2026年5月 第1周</text>
       <text class="arrow">›</text>
+      <text class="nav-list" @click="goEmotionRecords">列表</text>
     </view>
 
-    <view class="record-card">
-      <view class="week-row">
-        <text v-for="w in weekDays" :key="w" class="week-text">{{ w }}</text>
-      </view>
-      <view class="calendar-grid">
-        <view v-for="item in calendarCells" :key="item.day" class="cell-wrap">
-          <text class="day-num">{{ item.day }}</text>
-          <view class="emoji-box" :class="`mood-${item.mood}`">
-            <text class="emoji">{{ moodEmoji[item.mood] }}</text>
+    <view class="white-card">
+      <view class="card-title">本周情绪波动</view>
+      <view class="week-grid">
+        <view class="week-col" v-for="(day, idx) in weekDays" :key="idx">
+          <text class="day-text">{{ day }}</text>
+          <view class="emoji-circle" :class="weekData[idx].class">
+            <text class="emoji-char">{{ weekData[idx].emoji }}</text>
           </view>
         </view>
       </view>
     </view>
 
-    <view class="record-card stat-card">
-      <view class="stat-head">
-        <text class="stat-title">累计拍照天数：31天</text>
-        <view class="switch-pill">
-          <text class="pill-item">周</text>
-          <text class="pill-item active">月</text>
-          <text class="pill-item">年</text>
+    <view class="white-card">
+      <view class="card-title">情绪成分与关键词</view>
+      <view class="chart-section">
+        
+        <view class="donut-area">
+          <view class="donut-ring"></view>
+          <view class="d-label l-1"><text class="l-name">惊喜</text><text class="l-pct">15%</text></view>
+          <view class="d-label l-2"><text class="l-name">开心</text><text class="l-pct">30%</text></view>
+          <view class="d-label l-3"><text class="l-name">难过</text><text class="l-pct">10%</text></view>
+          <view class="d-label l-4"><text class="l-name">愤怒</text><text class="l-pct">10%</text></view>
+          <view class="d-label l-5"><text class="l-name">平静</text><text class="l-pct">35%</text></view>
         </view>
-      </view>
-      <view class="stat-body">
-        <view class="legend">
-          <view class="legend-item"><text class="dot happy"></text><text>开心 45%</text></view>
-          <view class="legend-item"><text class="dot surprise"></text><text>惊喜 15%</text></view>
-          <view class="legend-item"><text class="dot calm"></text><text>平静 25%</text></view>
-          <view class="legend-item"><text class="dot sad"></text><text>伤感 15%</text></view>
-          <view class="legend-item"><text class="dot hard"></text><text>难过 15%</text></view>
+
+        <view class="keywords-area">
+          <text class="kw-pill c-green">小确幸</text>
+          <text class="kw-pill c-yellow">略带压力</text>
+          <text class="kw-pill c-blue">平静如水</text>
+          <text class="kw-pill c-pink">元气满满</text>
+          <text class="kw-pill c-green-light">睡得香</text>
         </view>
-        <view class="donut"></view>
+
       </view>
     </view>
+
+    <view class="white-card ai-card">
+      
+      <view v-if="!isExpanded">
+        <view class="ai-header">
+          <text class="ai-icon">✨</text>
+          <text class="ai-desc">小灵根据你最近的情绪状态为你提供的自我调节的建议</text>
+        </view>
+        <button class="btn-ai-small" :loading="suggesting" @click="handleGenerateSuggest">
+          为你提供情绪建议 ⚡
+        </button>
+      </view>
+
+      <view class="ai-expanded" v-else>
+        <view class="ai-header mb-10">
+          <text class="ai-icon">✨</text>
+          <text class="ai-title-exp">专属情绪建议</text>
+        </view>
+        
+        <view class="ai-content-box">
+          <view class="ai-summary" v-if="emotionSummary">{{ emotionSummary }}</view>
+          <view class="ai-list">
+            <view class="ai-item" v-for="(item, idx) in suggestions" :key="idx">
+              <text class="ai-dot"></text>
+              <text class="ai-item-text">{{ item }}</text>
+            </view>
+          </view>
+        </view>
+
+        <button class="btn-ai-collapse" @click="isExpanded = false">收起建议</button>
+      </view>
+
+    </view>
+
   </view>
 </template>
 
 <script setup>
+import { ref } from 'vue';
+import { post, getUserInfo } from '@/utils/api.js';
+
+// 路由跳转
 const goEmotionRecords = () => {
   uni.navigateTo({ url: '/pages/calendar/emotion-records' });
 };
 
-const weekDays = ['1', '2', '3', '4', '5', '6', '7'];
-const moodEmoji = { happy: '🙂', surprise: '✨', calm: '😌', sad: '😢', hard: '☹️' };
-const moodOrder = ['happy', 'sad', 'surprise', 'calm', 'hard'];
-const calendarCells = Array.from({ length: 31 }, (_, i) => ({
-  day: i + 1,
-  mood: moodOrder[i % moodOrder.length],
-}));
+// 静态界面数据（还原设计稿）
+const weekDays = ['一', '二', '三', '四', '五', '六', '日'];
+const weekData = [
+  { emoji: '🥰', class: 'bg-green' },
+  { emoji: '🥰', class: 'bg-green' },
+  { emoji: '🥰', class: 'bg-green' },
+  { emoji: '🥰', class: 'bg-green' },
+  { emoji: '😡', class: 'bg-red' },
+  { emoji: '🥰', class: 'bg-green' },
+  { emoji: '😢', class: 'bg-purple' }
+];
+
+// AI 建议状态
+const isExpanded = ref(false);
+const suggesting = ref(false);
+const suggestions = ref([]);
+const emotionSummary = ref('');
+
+// 点击按钮请求并展开
+const handleGenerateSuggest = async () => {
+  if (suggesting.value) return;
+  suggesting.value = true;
+  
+  try {
+    const res = await post('/student/emotion/suggestion', {
+      userId: String(getUserInfo()?.userId || '12')
+    });
+    
+    if (res.code === 200 || res.code === 0) {
+      suggestions.value = res.data?.suggestions || [];
+      emotionSummary.value = res.data?.emotionSummary || '';
+      // 请求成功后，平滑切换到展开视图
+      isExpanded.value = true; 
+    } else {
+      uni.showToast({ title: res.msg || '获取失败', icon: 'none' });
+    }
+  } catch (e) {
+    uni.showToast({ title: '请求异常', icon: 'none' });
+  } finally {
+    suggesting.value = false;
+  }
+};
 </script>
 
 <style scoped>
-.record-page { min-height: 100vh; background: #d7efed; padding: 20rpx; box-sizing: border-box; }
-.action-row { margin-bottom: 20rpx; }
-.btn-emotion-list {
-  width: 100%;
-  height: 80rpx;
-  line-height: 80rpx;
-  background: linear-gradient(135deg, #3db89c 0%, #2a9d86 100%);
-  color: #fff;
-  font-size: 28rpx;
-  font-weight: 600;
-  border-radius: 40rpx;
-  border: none;
-  box-shadow: 0 8rpx 20rpx rgba(42, 157, 134, 0.35);
+/* ================= 基础页面 ================= */
+.stat-page {
+  min-height: 100vh;
+  background: #EAF9F5;
+  padding: 24rpx;
+  box-sizing: border-box;
 }
-.btn-emotion-list::after { border: none; }
-.month-header { display: flex; align-items: center; justify-content: space-between; padding: 12rpx 10rpx 18rpx; }
-.arrow { font-size: 38rpx; color: #7d8f99; width: 40rpx; text-align: center; }
-.month-title { font-size: 38rpx; font-weight: 700; color: #243746; }
-.record-card { background: #d8f0ee; border-radius: 28rpx; box-shadow: 0 10rpx 20rpx rgba(0, 0, 0, 0.10); padding: 16rpx; margin-bottom: 22rpx; border: 1px solid #cbe4e2; }
-.week-row { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 8rpx; }
-.week-text { text-align: center; color: #6f8791; font-size: 22rpx; }
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8rpx; }
-.cell-wrap { display: flex; flex-direction: column; align-items: center; min-height: 88rpx; }
-.day-num { font-size: 20rpx; color: #7d8f99; margin-bottom: 4rpx; }
-.emoji-box { width: 60rpx; height: 60rpx; border-radius: 12rpx; display: flex; align-items: center; justify-content: center; border: 2rpx solid rgba(0,0,0,0.08); }
-.emoji { font-size: 34rpx; }
-.mood-happy { background: #88d64f; }
-.mood-surprise { background: #ef8bb0; }
-.mood-calm { background: #45c1ea; }
-.mood-sad { background: #ef6557; }
-.mood-hard { background: #f0cc2e; }
-.stat-card { padding-top: 18rpx; }
-.stat-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
-.stat-title { font-size: 30rpx; font-weight: 600; color: #253746; }
-.switch-pill { display: inline-flex; background: #d2ddd9; border-radius: 24rpx; padding: 4rpx; gap: 4rpx; }
-.pill-item { font-size: 20rpx; color: #84939b; padding: 6rpx 14rpx; border-radius: 18rpx; }
-.pill-item.active { background: #4ed57b; color: #fff; }
-.stat-body { display: flex; align-items: center; justify-content: space-between; }
-.legend-item { display: flex; align-items: center; margin: 10rpx 0; font-size: 24rpx; color: #2d3f4c; }
-.dot { width: 18rpx; height: 18rpx; border-radius: 50%; margin-right: 12rpx; }
-.dot.happy { background: #9dcfb3; }
-.dot.surprise { background: #ea99b9; }
-.dot.calm { background: #7fb0df; }
-.dot.sad { background: #c688c8; }
-.dot.hard { background: #f2cc57; }
-.donut { width: 190rpx; height: 190rpx; border-radius: 50%; background: conic-gradient(#9dcfb3 0 45%, #7fb0df 45% 70%, #c688c8 70% 85%, #ea99b9 85% 95%, #f2cc57 95% 100%); position: relative; margin-right: 8rpx; }
-.donut::after { content: ''; position: absolute; inset: 32rpx; background: #d8f0ee; border-radius: 50%; }
+
+/* ================= 头部栏 ================= */
+.header-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin-bottom: 30rpx;
+  padding-top: 10rpx;
+}
+.header-nav .arrow { font-size: 40rpx; color: #999; padding: 0 40rpx; }
+.header-nav .title { font-size: 34rpx; font-weight: bold; color: #333; }
+.header-nav .nav-list { position: absolute; right: 10rpx; font-size: 26rpx; color: #07C160; font-weight: bold; }
+
+/* 公用白卡片 */
+.white-card {
+  background: #fff;
+  border-radius: 30rpx;
+  padding: 30rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 8rpx 20rpx rgba(0,0,0,0.02);
+}
+.card-title {
+  font-size: 32rpx; font-weight: bold; color: #333; margin-bottom: 30rpx;
+}
+
+/* ================= 卡片1：情绪波动 ================= */
+.week-grid {
+  display: flex; justify-content: space-between;
+}
+.week-col {
+  display: flex; flex-direction: column; align-items: center;
+}
+.day-text {
+  font-size: 26rpx; color: #666; margin-bottom: 16rpx;
+}
+.emoji-circle {
+  width: 64rpx; height: 64rpx; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 38rpx; border: 4rpx solid transparent; background: #fff;
+}
+.bg-green { border-color: #A9E9C2; box-shadow: 0 4rpx 10rpx rgba(7,193,96,0.1); }
+.bg-red { border-color: #FFA3A3; box-shadow: 0 4rpx 10rpx rgba(250,81,81,0.1); }
+.bg-purple { border-color: #D8D2FA; box-shadow: 0 4rpx 10rpx rgba(91,72,178,0.1); }
+
+/* ================= 卡片2：图表与关键词 ================= */
+.chart-section {
+  display: flex; justify-content: space-between; align-items: center; padding: 20rpx 0;
+}
+
+/* 中间环纯 CSS 绘制 */
+.donut-area {
+  position: relative; width: 260rpx; height: 260rpx;
+  display: flex; align-items: center; justify-content: center;
+}
+.donut-ring {
+  width: 150rpx; height: 150rpx; border-radius: 50%;
+  /* conic-gradient 顺时针绘制出各个情绪的比例 */
+  background: conic-gradient(
+    #8fd14f 0% 30%,     /* 开心 30% */
+    #fdb833 30% 40%,    /* 难过 10% */
+    #f44336 40% 50%,    /* 愤怒 10% */
+    #2196f3 50% 85%,    /* 平静 35% */
+    #e91e63 85% 100%    /* 惊喜 15% */
+  );
+  /* mask 属性用于在中心掏个洞，形成环形 */
+  -webkit-mask: radial-gradient(transparent 45%, #000 46%);
+  mask: radial-gradient(transparent 45%, #000 46%);
+}
+/* 环外悬浮标签 */
+.d-label { position: absolute; display: flex; flex-direction: column; align-items: center; font-size: 22rpx; color: #333; }
+.l-name { margin-bottom: 2rpx; }
+.l-pct { font-weight: bold; font-family: monospace; }
+/* 定位到环的四周 */
+.l-1 { top: 0; left: 10rpx; } 
+.l-2 { top: 50rpx; right: -10rpx; } 
+.l-3 { bottom: 20rpx; right: 0rpx; } 
+.l-4 { bottom: -10rpx; left: 50%; transform: translateX(-50%); } 
+.l-5 { top: 50%; left: -20rpx; transform: translateY(-50%); } 
+
+/* 关键词胶囊 */
+.keywords-area {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 16rpx;
+}
+.kw-pill { padding: 8rpx 24rpx; border-radius: 12rpx; font-size: 24rpx; font-weight: bold; }
+.c-green { background: #E8F9F0; color: #07C160; }
+.c-yellow { background: #FFFBE6; color: #FAAD14; }
+.c-blue { background: #E6F7FF; color: #1890FF; }
+.c-pink { background: #FFF0F6; color: #EB2F96; }
+.c-green-light { background: #F6FFED; color: #52C41A; }
+
+/* ================= 卡片3：AI 建议 ================= */
+.ai-card { min-height: 200rpx; }
+.ai-header { display: flex; align-items: flex-start; margin-bottom: 20rpx; }
+.ai-icon { font-size: 36rpx; margin-right: 12rpx; margin-top: -4rpx; }
+.ai-desc { font-size: 26rpx; color: #666; line-height: 1.5; flex: 1; }
+
+/* 用户要求的：胶囊小按钮 */
+.btn-ai-small {
+  width: 360rpx; height: 76rpx; line-height: 76rpx;
+  background: #36C88A; color: #FFF; font-size: 28rpx; font-weight: bold;
+  border-radius: 38rpx; margin-top: 30rpx; box-shadow: 0 6rpx 16rpx rgba(54,200,138,0.3);
+}
+.btn-ai-small::after { border: none; }
+
+/* 展开后的内容区 */
+.mb-10 { margin-bottom: 10rpx; }
+.ai-title-exp { font-size: 30rpx; font-weight: bold; color: #333; }
+.ai-content-box {
+  background: #F4FDF9; border-radius: 16rpx; padding: 24rpx; border: 1px solid #E0F5EC; margin-top: 10rpx;
+}
+.ai-summary {
+  font-size: 28rpx; color: #333; font-weight: bold; margin-bottom: 16rpx; line-height: 1.5;
+}
+.ai-item {
+  display: flex; align-items: flex-start; margin-bottom: 16rpx;
+}
+.ai-dot {
+  width: 12rpx; height: 12rpx; background: #36C88A; border-radius: 50%; margin-top: 14rpx; margin-right: 16rpx; flex-shrink: 0;
+}
+.ai-item-text {
+  font-size: 26rpx; color: #555; line-height: 1.5;
+}
+.btn-ai-collapse {
+  width: 220rpx; height: 64rpx; line-height: 64rpx;
+  background: #FFF; color: #999; border: 1px solid #DDD; font-size: 24rpx; border-radius: 32rpx; margin-top: 30rpx;
+}
+.btn-ai-collapse::after { border: none; }
 </style>

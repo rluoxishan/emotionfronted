@@ -1,551 +1,489 @@
 <template>
-  <view class="capture-page">
-    
-    <view class="header">
-      <text class="date-title">{{ todayDate }}</text>
-      <text class="sub-greeting">Hi~ 记录下这一刻吧 ✨</text>
-    </view>
-
-    <view class="photo-card" @click="handleCapture">
-      <image 
-        v-if="currentPhoto" 
-        class="preview-image" 
-        :src="currentPhoto" 
-        mode="aspectFill"
-      ></image>
+  <view class="capture-home">
+    <view class="main-view" :class="{ 'blur-bg': isPopupVisible }">
       
-      <view v-else class="empty-state">
-        <view class="camera-icon-wrapper">
-          <image class="camera-img" src="https://img.icons8.com/ios-filled/100/7ED3A1/camera--v1.png" mode="aspectFit"></image>
+      <view class="header-section">
+        <view class="header-left">
+          <text class="year-text">{{ currentYear }}年</text>
+          <text class="date-text">{{ currentDate }}</text>
         </view>
-        <text class="upload-tips">点击拍摄/上传照片</text>
+        <view class="header-right">
+          <text class="hi-text">Hi~</text>
+          <text class="greeting-text">今天也要好好照顾自己呀</text>
+        </view>
       </view>
-    </view>
+      <view class="divider"></view>
 
-    <view class="mood-section">
-      <text class="section-title">现在的心情是？</text>
-      <view class="mood-list">
-        <view 
-          class="mood-item" 
-          v-for="(item, index) in moodOptions" 
-          :key="index"
-          @click="selectMood(item.value)"
-        >
-          <view 
-            class="mood-emoji" 
-            :class="[item.bgClass, selectedMood === item.value ? 'active-mood' : '']"
-          >
-            <text class="emoji-text">{{ item.emoji }}</text>
+      <view class="calendar-card">
+        <view class="week-header">
+          <text v-for="day in ['日', '一', '二', '三', '四', '五', '六']" :key="day" class="week-text">{{ day }}</text>
+        </view>
+        <view class="calendar-grid">
+          <view v-for="(cell, idx) in calendarCells" :key="idx" class="cal-cell">
+            <text v-if="!cell.empty" class="cal-date">{{ cell.date }}</text>
+            <view v-if="!cell.empty" class="cal-icon" :class="cell.mood ? 'has-mood mood-' + cell.rawMood : ''">
+              <text v-if="cell.mood" class="mood-emoji">{{ cell.mood }}</text>
+              <text v-else class="cloud-emoji">☁️</text>
+            </view>
           </view>
-          <text class="mood-label" :class="{ 'active-label': selectedMood === item.value }">
-            {{ item.label }}
-          </text>
+        </view>
+      </view>
+
+      <view class="bottom-action-bar">
+        <button class="action-btn btn-left" @click="showLatestResult">
+          <text class="btn-icon">⭐</text> <text class="btn-text">识别结果</text>
+        </button>
+        <button class="action-btn btn-right" @click="openPopup('form')">
+          <text class="btn-icon">📷</text> <text class="btn-text">记录今天的情绪吧</text>
+        </button>
+      </view>
+    </view>
+
+    <view v-if="isPopupVisible" class="popup-overlay" @click="closePopup">
+      <view class="popup-container" @click.stop>
+        <view class="close-btn" @click="closePopup">✕</view>
+        
+        <view class="popup-content-fixed">
+
+          <view v-if="popupState === 'form'" class="form-state">
+            <view class="circle-selector-wrapper">
+              <view class="circle-dashed">
+                <view class="inner-circle-dashed"></view>
+                
+                <view class="center-photo" @click="handleCapture">
+                  <image v-if="currentPhoto" class="preview-img" :src="currentPhoto" mode="aspectFill"></image>
+                  <view v-else class="upload-placeholder">
+                    <image class="placeholder-icon" src="https://img.icons8.com/ios-filled/50/737373/user-male-circle.png" />
+                    <text class="upload-hint">点击传图</text>
+                  </view>
+                </view>
+
+                <view 
+                  v-for="(item, index) in moodOptions" :key="item.value"
+                  class="mood-orb" :class="{ 'active': selectedMood === item.value }"
+                  :style="getOrbStyle(index, moodOptions.length)" @click="selectMood(item.value)"
+                >
+                  <text class="orb-emoji">{{ item.emoji }}</text>
+                  <view v-if="selectedMood === item.value" class="active-badge">❤️</view>
+                </view>
+              </view>
+            </view>
+
+            <view class="section-divider">
+              <text class="divider-text">请选择一个图标代表今天的情绪</text>
+            </view>
+
+            <view class="input-group">
+              <view class="row-item">
+                <text class="label">情绪评分</text>
+                <slider class="mood-slider" :value="selfScore" min="0" max="100" activeColor="#42D392" block-size="18" @change="e => selfScore = e.detail.value" />
+                <text class="val">{{ selfScore }}</text>
+              </view>
+              <view class="row-item col">
+                <text class="label">日记</text>
+                <textarea v-model="emotionDesc" class="diary-input" placeholder="请描述一下今天的心情（可为空）" :maxlength="100" />
+              </view>
+            </view>
+
+            <button class="submit-btn" :class="{ 'disabled': !canSubmit }" :loading="submitting" @click="handleSubmit">上 传</button>
+          </view>
+
+          <view v-else-if="popupState === 'result'" class="result-state">
+            <view class="result-header">
+              <image class="result-avatar" :src="probeImageUrl || currentPhoto" mode="aspectFill"></image>
+              <view class="ai-status">
+                <view class="status-title"><text class="b-text">识别结果</text></view>
+                <view class="match-text">人脸匹配：成功 ✅</view>
+              </view>
+            </view>
+
+            <view class="ai-pill">
+              <text class="p-label">AI识别：</text>
+              <text class="p-emoji">{{ getEmotionIcon(aiEmotionType) }}</text>
+              <text class="p-val-blue">{{ aiEmotionZhText }}</text>
+              <text class="p-label ml20">得分：</text>
+              <text class="p-val-cyan">{{ aiEmotionIntensity }}/100</text>
+            </view>
+
+            <view class="self-card-mini">
+              <view class="card-row">
+                <text class="c-label">自选</text>
+                <text class="c-emoji">{{ getEmotionIcon(selectedMood) }}</text>
+                <text class="c-tag-green">{{ getEmotionZh(selectedMood) }}</text>
+                <text class="c-label ml20">评分</text>
+                <text class="c-tag-green">{{ selfScore }}</text>
+              </view>
+              <view class="card-diary"><text class="d-icon">📖</text> {{ emotionDesc || '今天没有留下日记' }}</view>
+            </view>
+
+            <view class="ai-suggest-area" v-if="singleSuggestList && singleSuggestList.length > 0">
+              <text class="ai-tag">AI即时建议</text>
+              <view class="suggest-list">
+                <view class="suggest-item" v-for="(s, i) in singleSuggestList" :key="i">· {{ s }}</view>
+              </view>
+            </view>
+
+            <view class="ai-summary-box" v-if="globalSummary">
+              <text class="sum-tag">近期总结：</text>
+              <text class="sum-text">{{ globalSummary }}</text>
+            </view>
+
+            <button class="finish-btn" @click="closePopup">完 成</button>
+          </view>
+
         </view>
       </view>
     </view>
-
-    <view class="self-card">
-      <view class="self-title">情绪自评</view>
-      <view class="self-row">
-        <text class="self-k">自评分：</text>
-        <text class="self-v">{{ selfScore }}</text>
-      </view>
-      <slider
-        class="self-slider"
-        :value="selfScore"
-        min="0"
-        max="100"
-        step="1"
-        activeColor="#07C160"
-        @changing="onSelfScoreChanging"
-        @change="onSelfScoreChanging"
-      />
-      <view class="self-row mt8">
-        <text class="self-k">描述：</text>
-      </view>
-      <textarea v-model="emotionDesc" class="self-textarea" placeholder="可选：描述一下此刻的感受（最多 200 字）" :maxlength="200" />
-      <view class="self-row mt8">
-        <text class="self-k">建议：</text>
-      </view>
-      <textarea v-model="suggestion" class="self-textarea" placeholder="可选：给自己一句建议（最多 200 字）" :maxlength="200" />
-      <view class="self-hint">
-        <text>说明：自评会自动关联到本次识别记录。</text>
-      </view>
-    </view>
-
-    <view v-if="uploadResult" class="result-card">
-      <view class="result-title">识别结果</view>
-      <view class="result-row">
-        <text class="k">人脸核验：</text>
-        <text class="v strong" :class="{ ok: uploadResult?.faceVerify?.passed === true, bad: uploadResult?.faceVerify?.passed === false }">
-          {{ facePassedText }}<text v-if="faceReasonText" class="sub-reason">（{{ faceReasonText }}）</text>
-        </text>
-      </view>
-      <view class="result-row">
-        <text class="k">相似度：</text>
-        <text class="v strong">{{ uploadResult?.faceVerify?.similarityScore ?? '—' }}</text>
-      </view>
-      <view class="result-row">
-        <text class="k">AI 情绪：</text>
-        <text class="v strong emotion">{{ aiEmotionZhText }}<text v-if="emotionSuccessText" class="sub-reason">（{{ emotionSuccessText === '成功' ? '识别成功' : '识别失败' }}）</text></text>
-      </view>
-      <view class="result-row" v-if="probeImageUrl">
-        <text class="k">回看照片：</text>
-        <text class="v link" @click="uni.previewImage({ urls: [probeImageUrl] })">点击预览</text>
-      </view>
-    </view>
-
-    <view class="btn-group">
-      <button 
-        class="submit-btn" 
-        :class="{ 'disabled-btn': !canSubmit }" 
-        @click="handleSubmit"
-      >
-        {{ submitting ? '识别中...' : '上传识别' }}
-      </button>
-    </view>
-
   </view>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
-import {
-  verifyAndJudge,
-  createEmotionSelfAssessmentRecord,
-  extractAiJudgeId,
-  extractFaceVerifyRecordIdFromEmotionFlow,
-  shouldSubmitSelfAssessment,
-} from '@/api/emotion.js';
+import { ref, computed, onMounted } from 'vue';
+import { verifyAndJudge, createEmotionSelfAssessmentRecord, extractAiJudgeId, extractFaceVerifyRecordIdFromEmotionFlow, shouldSubmitSelfAssessment, fetchMyEmotionRecordPage } from '@/api/emotion.js';
+import { post, getUserInfo } from '@/utils/api.js';
 
-// 动态获取今天的日期
 const now = new Date();
-const todayDate = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+const currentYear = now.getFullYear();
+const currentDate = `${now.getMonth() + 1}月${now.getDate()}日`;
 
-// 状态定义
+const calendarCells = ref([]);
+const singleSuggestList = ref([]);
+const globalSummary = ref('');
+
+const initCalendar = async () => {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOfWeek = new Date(year, month, 1).getDay(); 
+  
+  let cells = [];
+
+  for (let i = 0; i < firstDayOfWeek; i++) {
+    cells.push({ empty: true });
+  }
+
+  for (let i = 1; i <= daysInMonth; i++) {
+    cells.push({ 
+      empty: false, 
+      date: i, 
+      fullDate: `${year}-${String(month+1).padStart(2, '0')}-${String(i).padStart(2, '0')}`,
+      mood: '', 
+      rawMood: ''
+    });
+  }
+  calendarCells.value = cells;
+
+  try {
+    const userInfo = getUserInfo();
+    if (!userInfo?.userId) return;
+
+    const res = await fetchMyEmotionRecordPage({
+      current: 1,
+      size: 100
+    });
+
+    if (res.code === 200 || res.code === 0) {
+      const records = res.data?.records || res.data?.list || [];
+      
+      records.forEach(row => {
+        // 兼容取时间字段
+        const dateStr = (row.recognizeTime || row.evaluateTime || row.judgeTime || row.createTime || '').split(' ')[0];
+        // 兼容取情绪字段
+        const emotion = row.aiEvaluateResult?.emotionType || row.aiEmotionType || row.emotionType || 'calm';
+        
+        calendarCells.value.forEach(cell => {
+          if (!cell.empty && cell.fullDate === dateStr) {
+            cell.rawMood = emotion.toLowerCase();
+            cell.mood = getEmotionIcon(cell.rawMood);
+          }
+        });
+      });
+    }
+  } catch (err) {
+    console.error('日历加载失败', err);
+  }
+};
+
+onMounted(() => {
+  initCalendar();
+});
+
+// ================= 表单与弹窗状态 =================
+const isPopupVisible = ref(false);
+const popupState = ref('form'); 
 const currentPhoto = ref(''); 
 const selectedMood = ref(''); 
+const selfScore = ref(100);
+const emotionDesc = ref('');
+
 const uploadResult = ref(null);
 const probeImageUrl = ref('');
 const submitting = ref(false);
-const hasRecognized = ref(false);
-const selfScore = ref(70);
-const emotionDesc = ref('');
-const suggestion = ref('');
-
-const emotionTypeZh = (v) => {
-  const s = String(v ?? '').trim().toLowerCase();
-  if (!s) return '';
-  const map = {
-    happy: '开心',
-    calm: '平静',
-    surprise: '惊喜',
-    sad: '难过',
-    angry: '愤怒',
-  };
-  return map[s] || v;
-};
-
-const facePassedText = computed(() => {
-  const passed = uploadResult.value?.faceVerify?.passed;
-  if (passed === true) return '通过';
-  if (passed === false) return '未通过';
-  return '—';
-});
-const faceReasonText = computed(() => {
-  const fv = uploadResult.value?.faceVerify || {};
-  const code = fv.code ? String(fv.code) : '';
-  const msg = fv.message ? String(fv.message) : '';
-  const text = `${code}${code && msg ? ' ' : ''}${msg}`.trim();
-  return text;
-});
-const emotionSuccessText = computed(() => {
-  const ok = uploadResult.value?.emotionJudge?.success;
-  if (ok === true) return '成功';
-  if (ok === false) return '失败';
-  return '';
-});
-const aiEmotionZhText = computed(() => {
-  const v = uploadResult.value?.emotionJudge?.aiEmotionType;
-  return emotionTypeZh(v) || '—';
-});
 
 const moodOptions = [
-  { label: '开心', value: 'happy', emoji: '😊', bgClass: 'bg-happy' },
-  { label: '平静', value: 'calm', emoji: '😐', bgClass: 'bg-calm' },
-  { label: '惊喜', value: 'surprise', emoji: '😲', bgClass: 'bg-surprise' },
-  { label: '难过', value: 'sad', emoji: '😢', bgClass: 'bg-sad' },
-  { label: '愤怒', value: 'angry', emoji: '😡', bgClass: 'bg-angry' }
+  { label: '焦虑', value: 'anxious', emoji: '🥺' },
+  { label: '开心', value: 'happy', emoji: '🥰' },
+  { label: '惊喜', value: 'surprise', emoji: '🤩' },
+  { label: '平静', value: 'calm', emoji: '😌' },
+  { label: '难过', value: 'sad', emoji: '😢' },
+  { label: '疲惫', value: 'tired', emoji: '😫' },
+  { label: '愤怒', value: 'angry', emoji: '😡' },
+  { label: '混合', value: 'mixed', emoji: '😶' }
 ];
 
-// 选择心情
-const selectMood = (val) => {
-  selectedMood.value = val;
+const getOrbStyle = (index, total) => {
+  const angle = (index * (360 / total) - 90) * (Math.PI / 180);
+  const radius = 45; 
+  const x = 50 + radius * Math.cos(angle);
+  const y = 50 + radius * Math.sin(angle);
+  return {
+    left: `${x}%`,
+    top: `${y}%`,
+    transform: 'translate(-50%, -50%)'
+  };
 };
 
-const onSelfScoreChanging = (e) => {
-  const v = e?.detail?.value;
-  selfScore.value = Number.isFinite(Number(v)) ? Number(v) : selfScore.value;
-};
+const selectMood = (val) => selectedMood.value = val;
 
-// 触发拍照或相册选择
 const handleCapture = () => {
   uni.chooseMedia({
     count: 1, 
     mediaType: ['image'],
     sourceType: ['camera', 'album'],
-    success: (res) => {
-      currentPhoto.value = res.tempFiles[0].tempFilePath;
-      hasRecognized.value = false;
-      uploadResult.value = null;
-      probeImageUrl.value = '';
-    }
+    success: (res) => currentPhoto.value = res.tempFiles[0].tempFilePath
   });
 };
 
-// 校验按钮状态
-const canSubmit = computed(() => {
-  // 识别完成后必须重新选图才允许再次识别
-  return currentPhoto.value !== '' && selectedMood.value !== '' && !submitting.value && !hasRecognized.value;
-});
+const openPopup = (state) => {
+  if (state === 'form') {
+    currentPhoto.value = '';
+    selectedMood.value = '';
+    selfScore.value = 100;
+    emotionDesc.value = '';
+    uploadResult.value = null;
+    singleSuggestList.value = [];
+    globalSummary.value = '';
+  }
+  popupState.value = state;
+  isPopupVisible.value = true;
+};
 
+const closePopup = () => {
+  isPopupVisible.value = false;
+  if (popupState.value === 'result') initCalendar();
+};
+
+const showLatestResult = () => {
+  if (uploadResult.value) {
+    openPopup('result');
+  } else {
+    uni.showToast({ title: '今日暂无识别记录', icon: 'none' });
+  }
+};
+
+const canSubmit = computed(() => currentPhoto.value && selectedMood.value && !submitting.value);
+
+const fetchSingleSuggest = async (type, score) => {
+  try {
+    const res = await post('/student/emotion/single/suggest', {
+      emotionType: getEmotionZh(type),
+      emotionScore: score,
+      userId: String(getUserInfo()?.userId || '12')
+    });
+    if (res.code === 200) {
+      singleSuggestList.value = res.data?.suggestList || [];
+    }
+  } catch (e) { console.error('单次建议获取失败', e); }
+};
+
+const fetchGlobalSuggest = async () => {
+  try {
+    const res = await post('/student/emotion/suggestion', {
+      userId: String(getUserInfo()?.userId || '12')
+    });
+    if (res.code === 200) {
+      globalSummary.value = res.data?.emotionSummary || '';
+    }
+  } catch (e) { console.error('整体建议获取失败', e); }
+};
+
+// ================= 提交识别 =================
 const normalizeR = (res) => {
   if (!res) return { ok: false, msg: '空响应', data: null };
-  const code = res.code;
-  const ok = code === 0 || code === 200;
+  const ok = res.code === 0 || res.code === 200;
   return { ok, msg: res.msg || '', data: res.data ?? res };
 };
 
-// 真实提交：上传图片 -> 人脸核验 -> 情绪识别（编排接口）
 const handleSubmit = async () => {
   if (!canSubmit.value) return;
 
   submitting.value = true;
-  uploadResult.value = null;
-  probeImageUrl.value = '';
-  uni.showLoading({ title: '识别中...' });
+  uni.showLoading({ title: 'AI分析中...' });
 
   try {
-    // 1) multipart：优先 POST `/student/emotion/verify-and-judge`（人脸+情绪一次落库）；formData 附自评字段
     const raw = await verifyAndJudge(currentPhoto.value, {
       selfEmotionType: selectedMood.value,
       selfEmotionScore: selfScore.value,
-      emotionDesc: emotionDesc.value.trim(),
-      suggestion: suggestion.value.trim(),
+      emotionDesc: emotionDesc.value.trim()
     });
+    
     const r = normalizeR(raw);
     const data = r.data || {};
     uploadResult.value = data;
-    const url = data?.faceVerify?.probeImageUrl || data?.emotionJudge?.probeImageUrl || '';
-    probeImageUrl.value = url;
+    probeImageUrl.value = data?.faceVerify?.probeImageUrl || data?.emotionJudge?.evaluateImageUrl || currentPhoto.value;
 
-    const passed = data?.faceVerify?.passed;
-
-    // 2) JSON 自评 POST `/student/emotion/self-assessment`（与 multipart 分离；须带上后端要求的关联 id）
     if (shouldSubmitSelfAssessment(data, r.ok)) {
       try {
         const aiJudgeId = extractAiJudgeId(data);
         const faceVerifyRecordId = extractFaceVerifyRecordIdFromEmotionFlow(data);
-        const body = {
-          ...(aiJudgeId != null && aiJudgeId !== '' ? { aiJudgeId } : {}),
-          ...(faceVerifyRecordId != null && faceVerifyRecordId !== '' ? { faceVerifyRecordId } : {}),
-          assessmentTime: new Date().toISOString().slice(0, 19),
-          selfEmotionType: selectedMood.value,
-          selfEmotionScore: Number(selfScore.value),
-          ...(emotionDesc.value.trim() ? { emotionDesc: emotionDesc.value.trim() } : {}),
-          ...(suggestion.value.trim() ? { suggestion: suggestion.value.trim() } : {}),
-        };
-        const selfRes = await createEmotionSelfAssessmentRecord(body);
-        const sr = normalizeR(selfRes);
-        const bizFail = sr.ok && Object.prototype.hasOwnProperty.call(selfRes, 'data') && selfRes.data === false;
-        if (!sr.ok || bizFail) {
-          uni.showToast({
-            title: selfRes.msg || '自评记录未写入（请确认后端需关联 aiJudgeId / faceVerifyRecordId）',
-            icon: 'none',
-          });
-        }
+        await createEmotionSelfAssessmentRecord({
+          ...(aiJudgeId ? { aiJudgeId } : {}),
+          ...(faceVerifyRecordId ? { faceVerifyRecordId, recognizeRecordId: faceVerifyRecordId } : {}),
+          userId: getUserInfo()?.userId,
+          selfEvaluateTime: new Date().toISOString().slice(0, 19).replace('T', ' '),
+          selfEvaluateEmotionType: selectedMood.value,
+          emotionIntensity: Number(selfScore.value),
+          emotionDescription: emotionDesc.value.trim()
+        });
       } catch (e) {
-        uni.showToast({ title: e?.msg || '自评提交失败', icon: 'none' });
+        console.warn('自评上传异常', e);
       }
     }
 
+    // 调用建议接口
+    await fetchSingleSuggest(aiEmotionType.value, aiEmotionIntensity.value);
+    await fetchGlobalSuggest();
+
     uni.hideLoading();
-
-    if (r.ok && passed === true) {
-      uni.showToast({ title: '核验通过', icon: 'success' });
-    } else if (passed === false) {
-      uni.showToast({ title: '核验未通过', icon: 'none' });
-    } else {
-      uni.showToast({ title: r.msg || '请求完成', icon: 'none' });
-    }
-
-    // 上传识别完成后：请求整体成功或刷脸已通过即清空选图（便于区分「仅 AI 失败」）
-    if (r.ok || passed === true) {
-      currentPhoto.value = '';
-      hasRecognized.value = true;
-    }
+    popupState.value = 'result';
+    
   } catch (e) {
     uni.hideLoading();
-    uni.showToast({ title: e?.msg || '请求失败，请稍后重试', icon: 'none' });
+    uni.showToast({ title: e?.msg || '识别失败，请重试', icon: 'none' });
   } finally {
     submitting.value = false;
-    // 若失败则允许用户基于当前照片重试；成功时已在 try 内清空并置灰
   }
+};
+
+const aiEmotionType = computed(() => uploadResult.value?.emotionJudge?.emotionType || 'calm');
+const aiEmotionIntensity = computed(() => {
+  let score = uploadResult.value?.emotionJudge?.emotionIntensity || 80;
+  return score <= 10 && score > 0 ? score * 10 : score;
+});
+const aiEmotionZhText = computed(() => getEmotionZh(aiEmotionType.value));
+
+const getEmotionZh = (v) => {
+  const opt = moodOptions.find(m => m.value === String(v).toLowerCase());
+  return opt ? opt.label : '平静';
+};
+const getEmotionIcon = (type) => {
+  const opt = moodOptions.find(m => m.value === String(type).toLowerCase());
+  return opt ? opt.emoji : '😌';
 };
 </script>
 
 <style scoped>
-.capture-page {
-  /* 允许滚动，避免内容过长导致“拍照卡片/按钮”被挤没 */
-  min-height: calc(100vh - var(--window-top));
-  overflow-y: auto; 
-  box-sizing: border-box;
-  background-color: #E6F7F4; 
-  /* 预留少量底部空间，避免紧贴 TabBar；按钮不再吸底覆盖内容 */
-  padding-bottom: 40rpx; 
-  display: flex;
-  flex-direction: column;
-}
+.capture-home { min-height: 100vh; background: #E6FAFA; position: relative; }
+.main-view { padding: 80rpx 40rpx 140rpx; transition: filter 0.3s; }
+.blur-bg { filter: blur(8px); }
 
-/* 头部样式 */
-.header {
-  padding: 40rpx 40rpx 20rpx;
-}
-.date-title {
-  display: block;
-  font-size: 48rpx;
-  font-weight: bold;
-  color: #333333;
-}
-.sub-greeting {
-  display: block;
-  font-size: 28rpx;
-  color: #7F7F7F;
-  margin-top: 10rpx;
-}
+.header-section { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20rpx; }
+/* 关键修复：恢复纵向布局 */
+.header-left { display: flex; flex-direction: column; }
+.header-right { display: flex; flex-direction: column; align-items: flex-end; }
 
-/* 拍照大卡片 - 高度改为弹性自适应 */
-.photo-card {
-  margin: 10rpx 40rpx;
-  flex: 0 0 auto; /* 避免被后续自评卡片撑挤到不可见 */
-  /* 给明确高度：避免“有图片时容器高度塌陷”导致看起来被压缩/消失 */
-  height: 360rpx;
-  min-height: 320rpx;
-  max-height: 560rpx; /* 兼容极端长屏 */
-  background-color: #FFFFFF;
-  border-radius: 40rpx;
-  border: 4rpx dashed #D1EAE5;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
-  box-shadow: 0 10rpx 30rpx rgba(126, 211, 161, 0.1);
-  transition: all 0.2s;
-}
-.photo-card:active {
-  transform: scale(0.98);
-}
-.preview-image {
-  width: 100%;
-  height: 100%;
-  border-radius: 36rpx;
-}
+.year-text { font-size: 32rpx; color: #666; margin-bottom: 4rpx; }
+.date-text { font-size: 56rpx; font-weight: bold; color: #111; }
+.hi-text { font-size: 40rpx; color: #333; margin-bottom: 4rpx; }
+.greeting-text { font-size: 26rpx; color: #555; }
 
-/* 空状态样式 */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.camera-icon-wrapper {
-  width: 140rpx;
-  height: 140rpx;
-  background-color: #E6F7F4;
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-bottom: 24rpx;
-}
-.camera-img {
-  width: 64rpx;
-  height: 64rpx;
-  opacity: 0.8;
-}
-.upload-tips {
-  font-size: 30rpx;
-  color: #7ED3A1;
-  font-weight: bold;
-}
+.divider { width: 100%; height: 2rpx; background: rgba(0,0,0,0.05); margin-bottom: 40rpx; }
 
-/* 心情选择区 */
-.mood-section {
-  padding: 22rpx 40rpx; /* 再压缩一点，尽量同屏 */
-}
-.section-title {
-  font-size: 32rpx;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 30rpx;
-  display: block;
-}
-.mood-list {
-  display: flex;
-  justify-content: space-between;
-}
-.mood-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.mood-emoji {
-  width: 90rpx;
-  height: 90rpx;
-  border-radius: 24rpx;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-bottom: 12rpx;
-  border: 4rpx solid transparent;
-  transition: all 0.2s;
-}
-.emoji-text {
-  font-size: 44rpx;
-}
-.mood-label {
-  font-size: 24rpx;
-  color: #999999;
-}
+/* 日历区域 */
+.calendar-card { margin-bottom: 40rpx; }
+.week-header { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 20rpx; }
+.week-text { text-align: center; font-size: 28rpx; color: #333; font-weight: bold; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 30rpx; column-gap: 10rpx; }
+.cal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cal-date { font-size: 26rpx; color: #999; margin-bottom: 8rpx; font-weight: bold; }
 
-/* 各心情背景色映射 */
-.bg-happy { background-color: #C1E8D5; }
-.bg-calm { background-color: #D1ECF1; }
-.bg-surprise { background-color: #FFF3CD; }
-.bg-sad { background-color: #F8D7DA; }
-.bg-angry { background-color: #F8D7DA; } 
+.cal-icon { width: 70rpx; height: 70rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.3s; }
+.has-mood { background-color: #FFF; box-shadow: 0 4rpx 10rpx rgba(0,0,0,0.08); }
+.mood-happy, .mood-surprise { border: 4rpx solid #A9E9C2; background: #EFFFF5; }
+.mood-sad, .mood-tired { border: 4rpx solid #D8D2FA; background: #F8F5FF; }
+.mood-anxious { border: 4rpx solid #FAD17A; background: #FFFBF0; }
+.mood-calm, .mood-healed { border: 4rpx solid #BCEBEB; background: #F0FDFA; }
+.mood-angry { border: 4rpx solid #FFA3A3; background: #FFF0F0; }
 
-/* 选中状态 */
-.active-mood {
-  border-color: #07C160;
-  transform: scale(1.1);
-  box-shadow: 0 8rpx 16rpx rgba(0,0,0,0.1);
-}
-.active-label {
-  color: #07C160;
-  font-weight: bold;
-}
+.mood-emoji { font-size: 48rpx; }
+.cloud-emoji { font-size: 50rpx; opacity: 0.3; filter: grayscale(100%); }
 
-/* 按钮组 */
-.btn-group {
-  position: relative;
-  margin: 18rpx 0 calc(env(safe-area-inset-bottom) + 18rpx);
-  padding: 0 40rpx;
-  display: flex;
-  justify-content: center;
-  background: transparent;
-}
+/* 底部按钮 */
+.bottom-action-bar { display: flex; justify-content: center; align-items: center; gap: 20rpx; margin-top: 50rpx; }
+.action-btn { height: 100rpx; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; font-weight: bold; border: none; padding: 0 20rpx; white-space: nowrap; box-shadow: 0 10rpx 20rpx rgba(0,0,0,0.06); }
+.action-btn::after { border: none; }
+.btn-left { flex: 0.45; background: #DAF4C8; color: #333; }
+.btn-right { flex: 0.55; background: #A7E4D5; color: #333; }
+.btn-icon { margin-right: 8rpx; font-size: 34rpx; }
+.btn-text { font-size: 30rpx; }
 
-.result-card {
-  margin: 0 40rpx 18rpx;
-  background: #ffffff;
-  border: 1px solid #cbe4e2;
-  border-radius: 22rpx;
-  padding: 16rpx;
-  box-shadow: 0 10rpx 24rpx rgba(31, 79, 70, 0.06);
-}
-.result-title {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #20313f;
-  margin-bottom: 10rpx;
-}
-.result-row {
-  display: flex;
-  margin-top: 6rpx;
-}
-.k {
-  min-width: 150rpx;
-  font-size: 24rpx;
-  color: #60717c;
-}
-.v {
-  flex: 1;
-  font-size: 26rpx;
-  color: #20313f;
-  line-height: 1.4;
-}
-.strong {
-  font-weight: 800;
-  font-size: 28rpx;
-}
-.sub-reason {
-  font-weight: 500;
-  font-size: 24rpx;
-  color: #6d7e88;
-}
-.ok { color: #07C160; font-weight: 700; }
-.bad { color: #FA5151; font-weight: 800; }
-.emotion {
-  color: #2E8BFF;
-}
-.link { color: #2E8BFF; text-decoration: underline; }
 
-.self-card {
-  margin: 0 40rpx 12rpx;
-  background: #ffffff;
-  border: 1px solid rgba(7, 193, 96, 0.18);
-  border-radius: 22rpx;
-  padding: 12rpx 14rpx;
-  box-shadow: 0 10rpx 24rpx rgba(7, 193, 96, 0.06);
-}
-.self-title {
-  font-size: 28rpx;
-  font-weight: 800;
-  color: #20313f;
-  margin-bottom: 6rpx;
-}
-.self-row { display: flex; align-items: center; }
-.self-k { font-size: 24rpx; color: #60717c; }
-.self-v { margin-left: 10rpx; font-size: 30rpx; font-weight: 900; color: #07C160; }
-.self-slider { margin-top: 2rpx; }
-.self-textarea {
-  width: 100%;
-  /* 再砍一半以上，尽量同屏 */
-  min-height: 32rpx;
-  height: 56rpx;
-  margin-top: 6rpx;
-  padding: 10rpx 12rpx;
-  background: #f7fffb;
-  border: 1px solid rgba(7, 193, 96, 0.18);
-  border-radius: 14rpx;
-  font-size: 24rpx;
-  color: #20313f;
-  box-sizing: border-box;
-}
-.self-hint { margin-top: 8rpx; }
-.self-hint text { font-size: 22rpx; color: #8a9aa3; }
-.mt8 { margin-top: 8rpx; }
+.popup-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, 0.5); backdrop-filter: blur(4px); z-index: 999; display: flex; align-items: center; justify-content: center; }
+.popup-container { width: 90%; height: 82vh; background: linear-gradient(180deg, #E5F9EF 0%, #F4FDF9 100%); border-radius: 60rpx; position: relative; box-shadow: 0 20rpx 60rpx rgba(0,0,0,0.1); border: 2rpx solid #FFF; }
+.close-btn { position: absolute; top: 30rpx; right: 40rpx; width: 60rpx; height: 60rpx; background: rgba(255,255,255,0.8); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32rpx; color: #666; z-index: 10; }
 
-.submit-btn.disabled-btn {
-  background-color: #cfeee0;
-  color: rgba(20, 52, 43, 0.45);
-}
-.submit-btn {
-  width: 80%;
-  height: 96rpx;
-  line-height: 96rpx;
-  background-color: #07C160;
-  color: #FFF;
-  font-size: 34rpx;
-  font-weight: bold;
-  border-radius: 48rpx;
-  box-shadow: 0 10rpx 20rpx rgba(7, 193, 96, 0.3);
-}
-.submit-btn::after {
-  border: none;
-}
-.disabled-btn {
-  background-color: #A9E9C2;
-  box-shadow: none;
-}
+.popup-content-fixed { height: 100%; padding: 40rpx; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
+
+.circle-selector-wrapper { width: 100%; display: flex; justify-content: center; margin: 40rpx 0; transform: scale(0.9); }
+.circle-dashed { width: 480rpx; height: 480rpx; border: 3rpx dashed #9AD8BE; border-radius: 50%; position: relative; }
+.inner-circle-dashed { position: absolute; top: 18%; left: 18%; right: 18%; bottom: 18%; border: 3rpx dashed #B8E4D1; border-radius: 50%; }
+.center-photo { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 150rpx; height: 150rpx; background: #FFF; border-radius: 30rpx; box-shadow: 0 8rpx 20rpx rgba(0,0,0,0.1); overflow: hidden; display: flex; align-items: center; justify-content: center; z-index: 5; border: 4rpx solid #FFF; }
+.preview-img { width: 100%; height: 100%; }
+.placeholder-icon { width: 60rpx; height: 60rpx; opacity: 0.5; }
+.upload-hint { font-size: 20rpx; color: #999; margin-top: 8rpx; }
+
+.mood-orb { position: absolute; width: 84rpx; height: 84rpx; background: #FFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.06); transition: all 0.3s; }
+.mood-orb.active { transform: translate(-50%, -50%) scale(1.2) !important; border: 4rpx solid #FFD04B; }
+.orb-emoji { font-size: 54rpx; }
+.active-badge { position: absolute; top: -10rpx; right: -10rpx; font-size: 24rpx; }
+
+.divider-text { text-align: center; font-size: 26rpx; color: #666; width: 100%; display: block; margin-bottom: 20rpx; border-top: 1rpx solid rgba(0,0,0,0.05); padding-top: 20rpx; }
+
+.input-group { background: rgba(255,255,255,0.4); border-radius: 30rpx; padding: 20rpx; margin-bottom: 30rpx; }
+.row-item { display: flex; align-items: center; margin-bottom: 10rpx; }
+.row-item.col { flex-direction: column; align-items: flex-start; }
+.label { font-size: 28rpx; font-weight: bold; color: #333; margin-right: 15rpx; }
+.mood-slider { flex: 1; }
+.val { font-size: 28rpx; color: #42D392; font-weight: bold; width: 60rpx; text-align: right; }
+.diary-input { width: 100%; height: 100rpx; background: #FFF; border-radius: 16rpx; padding: 15rpx; font-size: 26rpx; margin-top: 10rpx; box-sizing: border-box; }
+
+.submit-btn { width: 220rpx; height: 84rpx; line-height: 84rpx; background: linear-gradient(135deg, #53E2A4, #36C88A); color: #FFF; font-size: 32rpx; font-weight: bold; border-radius: 42rpx; box-shadow: 0 10rpx 20rpx rgba(54, 200, 138, 0.2); margin: 0 auto; display: block; }
+
+.result-header { display: flex; align-items: center; margin-bottom: 25rpx; }
+.result-avatar { width: 140rpx; height: 140rpx; border-radius: 30rpx; border: 4rpx solid #FFF; box-shadow: 0 8rpx 20rpx rgba(0,0,0,0.08); margin-right: 25rpx; }
+.status-title { font-size: 32rpx; font-weight: bold; margin-bottom: 8rpx; }
+.match-text { font-size: 26rpx; color: #555; }
+
+.ai-pill { background: #D9F2E6; border-radius: 40rpx; padding: 15rpx 25rpx; display: flex; align-items: center; margin-bottom: 25rpx; }
+.p-label { font-size: 24rpx; color: #555; }
+.p-emoji { font-size: 36rpx; margin: 0 10rpx; }
+.p-val-blue { color: #156B8C; font-weight: bold; font-size: 26rpx; }
+.p-val-cyan { color: #167A7A; font-weight: bold; font-size: 26rpx; }
+.ml20 { margin-left: 20rpx; }
+
+.self-card-mini { background: #FFF; border-radius: 24rpx; padding: 20rpx; margin-bottom: 25rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.02); }
+.card-row { display: flex; align-items: center; margin-bottom: 10rpx; }
+.c-label { font-size: 24rpx; color: #777; margin-right: 10rpx; }
+.c-tag-green { background: #D5F6B9; padding: 4rpx 16rpx; border-radius: 12rpx; color: #4B8519; font-size: 24rpx; font-weight: bold; }
+.card-diary { font-size: 26rpx; color: #444; margin-top: 12rpx; line-height: 1.4; border-top: 1rpx solid #F5F5F5; padding-top: 12rpx; }
+
+.ai-suggest-area { margin-bottom: 25rpx; background: #F8F5FF; padding: 15rpx; border-radius: 20rpx; }
+.ai-tag { background: #D8D2FA; color: #5B48B2; font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 10rpx; font-weight: bold; display: inline-block; margin-bottom: 10rpx; }
+.suggest-item { font-size: 24rpx; color: #444; margin-bottom: 6rpx; }
+
+.ai-summary-box { line-height: 1.4; }
+.sum-tag { font-size: 24rpx; color: #5B48B2; font-weight: bold; }
+.sum-text { font-size: 24rpx; color: #333; }
+
+.finish-btn { width: 180rpx; height: 76rpx; line-height: 76rpx; background: #FFF; border: 2rpx solid #36C88A; color: #36C88A; font-size: 28rpx; border-radius: 38rpx; margin: 30rpx auto 0; display: block; }
 </style>
