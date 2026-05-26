@@ -1,4 +1,4 @@
-import { BASE_URL, getToken, get, post } from '@/utils/api.js';
+import { BASE_URL, getToken, get, post, LLM_REQUEST_TIMEOUT_MS } from '@/utils/api.js';
 
 /**
  * 拼接 multipart 上传 URL（网关去掉前缀后映射到 `/emotion/**`，客户端须带 `/student`）
@@ -24,6 +24,7 @@ function uploadEmotionMultipart(url, filePath, formData = {}) {
       filePath,
       name: 'file',
       formData,
+      timeout: LLM_REQUEST_TIMEOUT_MS,
       header: {
         Authorization: token ? `Bearer ${token}` : ''
       },
@@ -96,7 +97,7 @@ export function createFaceRecognitionRecord(body) {
  * @param {Record<string, any>} body EmotionAiJudge
  */
 export function createEmotionAiJudgeRecord(body) {
-  return post('/student/emotion/ai-judge', body);
+  return post('/student/emotion/ai-judge', body, {}, undefined, LLM_REQUEST_TIMEOUT_MS);
 }
 
 /**
@@ -238,6 +239,80 @@ export function extractAiJudgeId(resultData) {
 }
 
 /**
+ * 从 verify-and-judge / 两步编排返回中取出 AI 情绪类型与强度（多路径，与分页列表 `me/emotion` 常见字段对齐）。
+ * 避免只读 `emotionJudge.emotionType` 时后端把结果放在 `aiEvaluateResult` / `aiEmotionType` 导致前端误显示默认「平静」。
+ * @returns {{ type: string, intensity: number|string|null }}
+ */
+export function pickAiEmotionFromVerifyJudgeData(resultData) {
+  if (!resultData || typeof resultData !== 'object') {
+    return { type: '', intensity: null };
+  }
+  const merged = resultData._merged ?? {};
+  const ej =
+    resultData.emotionJudge ??
+    merged.emotionJudge ??
+    merged.emotionJudgeVO ??
+    merged.emotionJudgeResult;
+
+  const ar =
+    (ej && typeof ej === 'object' ? ej.aiEvaluateResult : null) ??
+    merged.aiEvaluateResult ??
+    resultData.aiEvaluateResult;
+
+  const rawType =
+    (ar && ar.emotionType != null ? ar.emotionType : null) ??
+    (ej && ej.aiEmotionType != null ? ej.aiEmotionType : null) ??
+    (ej && ej.emotionType != null ? ej.emotionType : null) ??
+    merged.aiEmotionType ??
+    merged.emotionType ??
+    '';
+
+  const type =
+    rawType != null && String(rawType).trim() !== ''
+      ? String(rawType).trim().toLowerCase()
+      : '';
+
+  const rawInt =
+    (ej && ej.emotionIntensity != null ? ej.emotionIntensity : null) ??
+    (ej && ej.aiEmotionScore != null ? ej.aiEmotionScore : null) ??
+    (ej && ej.emotionScore != null ? ej.emotionScore : null) ??
+    (ar && ar.score != null ? ar.score : null) ??
+    (ar && ar.emotionIntensity != null ? ar.emotionIntensity : null) ??
+    merged.emotionIntensity ??
+    merged.aiEmotionScore ??
+    null;
+
+  return { type, intensity: rawInt };
+}
+
+/**
+ * GET `/student/emotion/single/suggest` — 只读已保存单次综合建议（查库 JSON，不调大模型）
+ * Query：`judgeId` 可选，对应 `emotion_ai_judge.id`；不传则与生成接口锚点规则一致。
+ */
+export function getEmotionSingleSuggest(judgeId) {
+  const url = '/student/emotion/single/suggest';
+  const q = {};
+  const n = judgeId != null && judgeId !== '' ? Number(judgeId) : NaN;
+  if (Number.isFinite(n) && n > 0) {
+    q.judgeId = n;
+  }
+  return get(url, q);
+}
+
+/**
+ * POST `/student/emotion/single/suggest` — 单次识别后综合建议（不落库，DeepSeek）
+ * Query：`judgeId` 可选；不传则当前用户最新一条有效识别。
+ * @param {number|string|undefined|null} judgeId
+ */
+export function fetchEmotionSingleSuggest(judgeId) {
+  const base = '/student/emotion/single/suggest';
+  const n = judgeId != null && judgeId !== '' ? Number(judgeId) : NaN;
+  const url =
+    Number.isFinite(n) && n > 0 ? `${base}?judgeId=${encodeURIComponent(n)}` : base;
+  return post(url, {}, {}, undefined, LLM_REQUEST_TIMEOUT_MS);
+}
+
+/**
  * 是否应提交自评 JSON：合并接口成功、刷脸通过、或 AI 情绪已成功（字段兼容）
  */
 export function shouldSubmitSelfAssessment(resultData, rOk) {
@@ -259,12 +334,28 @@ export function shouldSubmitSelfAssessment(resultData, rOk) {
 
 /**
  * 本人情绪识别分页（pig-student-biz）
- * GET `/student/record/me/emotion/page?current=&size=` —— 无 userId 路径段，当前用户由 Token 确定；
- * 网关去掉第一段前缀后映射 `/record/me/emotion/page`，合并人脸图逻辑与 UPMS `/record/emotion/user/{userId}/page` 一致。
+ * GET `/student/record/me/emotion/page`
+ * Query：`current`、`size`；可选 `aiEmotionType`、`phone`、`startTime`、`endTime`（与 Swagger 一致；用户由 Token 确定）
  */
 export async function fetchMyEmotionRecordPage(params = {}) {
-  const { current = 1, size = 10 } = params;
-  return get('/student/record/me/emotion/page', { current, size });
+  const {
+    current = 1,
+    size = 10,
+    aiEmotionType,
+    phone,
+    startTime,
+    endTime,
+  } = params;
+  const q = { current, size };
+  if (aiEmotionType != null && String(aiEmotionType).trim() !== '') {
+    q.aiEmotionType = String(aiEmotionType).trim();
+  }
+  if (phone != null && String(phone).trim() !== '') {
+    q.phone = String(phone).trim();
+  }
+  if (startTime) q.startTime = startTime;
+  if (endTime) q.endTime = endTime;
+  return get('/student/record/me/emotion/page', q);
 }
 
 /**
@@ -326,6 +417,8 @@ export default {
   extractFaceVerifyRecordId,
   extractFaceVerifyRecordIdFromEmotionFlow,
   extractAiJudgeId,
+  getEmotionSingleSuggest,
+  fetchEmotionSingleSuggest,
   shouldSubmitSelfAssessment,
   fetchMyEmotionRecordPage,
   fetchMySelfAssessmentPage,

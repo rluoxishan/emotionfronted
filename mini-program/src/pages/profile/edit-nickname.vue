@@ -1,6 +1,6 @@
 <template>
   <view class="edit-page">
-    
+    <AppNavBar title="修改昵称" variant="cloud" />
     <view class="input-group">
       <input
         v-model="nickname"
@@ -28,6 +28,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { updateUserProfile, getUserProfile } from '@/api/auth.js';
 
 // 原始昵称和当前昵称

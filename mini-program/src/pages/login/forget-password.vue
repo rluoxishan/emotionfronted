@@ -1,6 +1,6 @@
 <template>
   <view class="edit-page">
-    
+    <AppNavBar title="找回密码" variant="cloud" />
     <view class="form-container">
       <view class="input-group">
         <text class="label">手机号</text>
@@ -72,6 +72,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 
 const phone = ref('');
 const captcha = ref('');

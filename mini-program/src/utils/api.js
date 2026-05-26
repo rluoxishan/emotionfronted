@@ -8,7 +8,14 @@
 export const BASE_URL = 'http://127.0.0.1:9999';
 /** 默认不在 BASE_URL 后自动拼接前缀；需要网关 /admin 的接口请在 url 里写全路径，如 `/admin/school-org/...` */
 export const API_PREFIX = '';
-const TIMEOUT = 10000; // 请求超时时间 (毫秒)
+/** 普通接口默认超时（毫秒）；过短易在弱网或略慢接口上出现 `request:fail timeout` */
+export const REQUEST_TIMEOUT_MS = 60000;
+/**
+ * 大模型 / 长耗时接口（如情绪行动建议、AI 评估等），需明显长于默认，避免误报超时。
+ * 与后端读超时配置对齐时可再调大。
+ */
+export const LLM_REQUEST_TIMEOUT_MS = 120000;
+const TIMEOUT = REQUEST_TIMEOUT_MS;
 
 /**
  * @param {string} url 请求路径（不含 BASE_URL）
@@ -29,6 +36,7 @@ function resolvePathPrefix(url, explicit) {
  * @param {Object} options.data - 请求参数
  * @param {Object} options.header - 请求头
  * @param {string} [options.pathPrefix] - 可选路径前缀覆盖（默认不拼前缀；管理端接口请写 url=/admin/...）
+ * @param {number} [options.timeout] - 可选超时毫秒数；不传则用 `REQUEST_TIMEOUT_MS`
  * @returns {Promise} - 返回 Promise 对象
  */
 function request(options) {
@@ -55,12 +63,17 @@ function request(options) {
       header['Authorization'] = `Bearer ${token}`;
     }
     
+    const timeoutMs =
+      options.timeout != null && Number(options.timeout) > 0
+        ? Number(options.timeout)
+        : TIMEOUT
+
     uni.request({
       url: BASE_URL + pathPrefix + requestPath,
       method: options.method || 'GET',
       data: options.data || {},
       header: header,
-      timeout: TIMEOUT,
+      timeout: timeoutMs,
       success: (res) => {
         // 判断 HTTP 状态码
         if (res.statusCode === 200) {
@@ -117,15 +130,17 @@ function request(options) {
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
  * @param {string} [pathPrefix] - 可选覆盖前缀（默认见 API_PREFIX）
+ * @param {number} [timeoutMs] - 可选超时毫秒数；不传则用 `REQUEST_TIMEOUT_MS`
  * @returns {Promise} - 返回 Promise 对象
  */
-export function post(url, data = {}, header = {}, pathPrefix) {
+export function post(url, data = {}, header = {}, pathPrefix, timeoutMs) {
   return request({
     url,
     method: 'POST',
     data,
     header,
-    pathPrefix
+    pathPrefix,
+    timeout: timeoutMs
   });
 }
 
@@ -135,15 +150,17 @@ export function post(url, data = {}, header = {}, pathPrefix) {
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
  * @param {string} [pathPrefix] - 可选覆盖前缀
+ * @param {number} [timeoutMs] - 可选超时毫秒数
  * @returns {Promise} - 返回 Promise 对象
  */
-export function get(url, data = {}, header = {}, pathPrefix) {
+export function get(url, data = {}, header = {}, pathPrefix, timeoutMs) {
   return request({
     url,
     method: 'GET',
     data,
     header,
-    pathPrefix
+    pathPrefix,
+    timeout: timeoutMs
   });
 }
 
@@ -153,15 +170,17 @@ export function get(url, data = {}, header = {}, pathPrefix) {
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
  * @param {string} [pathPrefix] - 可选覆盖前缀
+ * @param {number} [timeoutMs] - 可选超时毫秒数
  * @returns {Promise} - 返回 Promise 对象
  */
-export function put(url, data = {}, header = {}, pathPrefix) {
+export function put(url, data = {}, header = {}, pathPrefix, timeoutMs) {
   return request({
     url,
     method: 'PUT',
     data,
     header,
-    pathPrefix
+    pathPrefix,
+    timeout: timeoutMs
   });
 }
 
@@ -171,15 +190,44 @@ export function put(url, data = {}, header = {}, pathPrefix) {
  * @param {Object} data - 请求参数
  * @param {Object} header - 请求头
  * @param {string} [pathPrefix] - 可选覆盖前缀
+ * @param {number} [timeoutMs] - 可选超时毫秒数
  * @returns {Promise} - 返回 Promise 对象
  */
-export function patch(url, data = {}, header = {}, pathPrefix) {
+export function patch(url, data = {}, header = {}, pathPrefix, timeoutMs) {
   return request({
     url,
     method: 'PATCH',
     data,
     header,
-    pathPrefix
+    pathPrefix,
+    timeout: timeoutMs
+  });
+}
+
+/**
+ * DELETE 请求（query 拼在 url 后，兼容 Spring @RequestParam 风格）
+ * @param {string} url - 不含查询串的路径
+ * @param {Object} data - 作为查询参数序列化
+ * @param {Object} [header] - 请求头
+ * @param {string} [pathPrefix] - 可选路径前缀
+ * @param {number} [timeoutMs] - 可选超时毫秒数
+ */
+export function del(url, data = {}, header = {}, pathPrefix, timeoutMs) {
+  const keys = Object.keys(data || {}).filter((k) => data[k] !== undefined && data[k] !== null)
+  const query =
+    keys.length > 0
+      ? '?' +
+        keys
+          .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(data[k]))}`)
+          .join('&')
+      : ''
+  return request({
+    url: String(url || '') + query,
+    method: 'DELETE',
+    data: {},
+    header,
+    pathPrefix,
+    timeout: timeoutMs
   });
 }
 
@@ -236,6 +284,7 @@ export default {
   get,
   put,
   patch,
+  del,
   setToken,
   getToken,
   clearToken,

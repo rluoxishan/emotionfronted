@@ -1,6 +1,6 @@
 <template>
   <view class="edit-page">
-    
+    <AppNavBar title="修改密码" variant="cloud" />
     <view class="form-container">
       <view class="input-group">
         <text class="label">新密码</text>
@@ -34,6 +34,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { updatePassword } from '@/api/auth.js';
 import { clearToken, clearUserInfo } from '@/utils/api.js';
 

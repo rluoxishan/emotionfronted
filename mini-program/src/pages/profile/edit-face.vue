@@ -1,5 +1,6 @@
 <template>
   <view class="edit-page">
+    <AppNavBar title="录入人脸" variant="cloud" />
     <view class="avatar-preview-section">
       <view class="avatar-wrapper" @click="handleChooseImage">
         <image class="preview-image" :src="currentFace" mode="aspectFill"></image>
@@ -23,6 +24,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { uploadFace, getUserProfile } from '@/api/auth.js';
 
 const defaultFace = 'https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0';

@@ -91,6 +91,16 @@
 					<span>预警 <strong>{{ statusCount.warning }}</strong></span>
 					<span>异常 <strong>{{ statusCount.abnormal }}</strong></span>
 					<span>无记录 <strong>{{ statusCount.none }}</strong></span>
+					<el-button type="primary" plain :loading="loading" :disabled="batchAnalysisRunning" @click="loadStudents">刷新列表</el-button>
+					<el-button
+						type="primary"
+						plain
+						:loading="batchAnalysisRunning"
+						:disabled="loading"
+						@click="runBatchEmotionAnalysis"
+					>
+						批量补全情绪汇总
+					</el-button>
 					<el-button plain icon="Search" @click="showSearch = !showSearch">{{ showSearch ? '收起筛选' : '展开筛选' }}</el-button>
 				</div>
 			</div>
@@ -101,7 +111,7 @@
 						<tr>
 							<th class="select-cell"><input class="row-check" type="checkbox" aria-label="全选" /></th>
 							<th class="index-cell">#</th>
-							<th>登录账号</th>
+							<th>手机号</th>
 							<th>学号</th>
 							<th>真实姓名</th>
 							<th>性别</th>
@@ -113,44 +123,129 @@
 						</tr>
 					</thead>
 					<tbody>
-						<template v-for="(student, index) in pagedStudents" :key="student.userId || student.studentCode || index">
-							<tr class="user-row">
+						<template v-for="(student, index) in pagedStudents" :key="rowKey(student) || index">
+							<tr :class="['user-row', rowStatusClass(student.emotionStatus)]">
 								<td class="select-cell"><input class="row-check" type="checkbox" :aria-label="`选择${student.realName}`" /></td>
 								<td class="index-cell">{{ (pagination.current - 1) * pagination.size + index + 1 }}</td>
 								<td :title="student.loginAccount">{{ student.loginAccount }}</td>
 								<td :title="student.studentCode">{{ student.studentCode }}</td>
 								<td :title="student.realName">{{ student.realName }}</td>
-								<td><span :class="['gender-tag', student.gender === '男' ? 'gender-male' : 'gender-female']">{{ student.gender || '无' }}</span></td>
-								<td :title="student.warningReason">{{ student.warningReason }}</td>
-								<td :title="student.org">{{ student.org }}</td>
+								<td>
+									<span
+										:class="[
+											'gender-tag',
+											student.gender === '男' ? 'gender-male' : student.gender === '女' ? 'gender-female' : '',
+										]"
+									>{{ student.gender || '—' }}</span>
+								</td>
+								<td class="cell-reason">
+									<el-tooltip
+										v-if="student.warningReason"
+										effect="dark"
+										placement="top"
+										:show-after="350"
+										:max-width="520"
+										:content="student.warningReason"
+									>
+										<span class="cell-reason__text">{{ student.warningReason }}</span>
+									</el-tooltip>
+									<span v-else class="cell-reason__text">—</span>
+								</td>
+								<td class="cell-org" :title="orgFullTextFor(student)">{{ student.org || '—' }}</td>
 								<td><span :class="['status-tag', statusClass(student.emotionStatus)]">{{ student.emotionStatus }}</span></td>
 								<td :title="student.lastTime">{{ student.lastTime }}</td>
 								<td>
-									<button type="button" :class="['view-link', expandedKey === rowKey(student) ? 'expanded' : '']" @click="toggleExpand(student)">
+									<button
+										type="button"
+										:class="['view-link', expandedKey === rowKey(student) ? 'expanded' : '', !emotionApiUserId(student) ? 'view-link--no-uid' : '']"
+										:title="emotionApiUserId(student) ? '' : '当前行缺少用户主键（userId），无法请求情绪流水；请展开查看说明或联系后端在汇总 VO 中返回 user_base 主键'"
+										@click="toggleExpand(student)"
+									>
 										情绪记录查看
 									</button>
 								</td>
 							</tr>
-							<tr v-if="expandedKey === rowKey(student)" class="detail-row">
+							<tr v-if="expandedKey === rowKey(student)" :class="['detail-row', rowStatusClass(student.emotionStatus)]">
 								<td class="detail-cell" colspan="11">
-									<div class="detail-panel">
+									<div class="detail-panel emotion-expand-panel">
 										<div class="detail-title">
 											<div class="detail-title-text">
-												<strong>{{ student.realName }}的近期情绪识别记录</strong>
-												<span>展示 AI 识别情况与用户自评结果</span>
+												<strong>{{ student.realName || '—' }}的近期情绪识别记录</strong>
 											</div>
 											<div class="record-window-tools">
-												<button class="record-nav" type="button" :disabled="recordStart(student) <= 0" @click="moveRecordWindow(student, -1)">‹</button>
-												<span class="record-window-count">{{ recordWindowText(student) }}</span>
-												<button class="record-nav" type="button" :disabled="recordStart(student) + 6 >= normalizedRecords(student).length" @click="moveRecordWindow(student, 1)">›</button>
+												<el-button
+													type="primary"
+													link
+													size="small"
+													:loading="!!statusRefreshByKey[rowKey(student)]"
+													@click="refreshStudentEmotionStatus(student)"
+												>
+													刷新汇总状态
+												</el-button>
+												<button
+													class="record-nav"
+													type="button"
+													:disabled="emotionCardWindowStart(student) <= 0 || !!emotionTableState[rowKey(student)]?.loading"
+													@click="moveEmotionCardWindow(student, -1)"
+												>
+													‹
+												</button>
+												<span class="record-window-count">{{ emotionCardWindowText(student) }}</span>
+												<button
+													class="record-nav"
+													type="button"
+													:disabled="
+														emotionCardWindowStart(student) + EMOTION_CARD_WINDOW >= emotionCardWindowListLength(student) ||
+														!!emotionTableState[rowKey(student)]?.loading
+													"
+													@click="moveEmotionCardWindow(student, 1)"
+												>
+													›
+												</button>
 											</div>
 										</div>
-										<div class="records">
-											<div v-for="(record, i) in visibleRecords(student)" :key="`${record.time}-${i}`" class="record-card">
-												<div class="record-time">{{ record.time }}</div>
-												<div class="record-line"><span>AI识别</span><span :class="['emotion-pill', emotionClass(record.ai)]">{{ record.ai }}</span></div>
-												<div class="record-line"><span>识别分数</span><strong>{{ record.score }}</strong></div>
-												<div class="record-line"><span>用户自评</span><strong>{{ record.self || '无' }}</strong></div>
+										<p v-if="emotionTableState[rowKey(student)]?.error" class="record-fetch-error">
+											{{ emotionTableState[rowKey(student)]?.error }}
+										</p>
+										<div v-loading="!!emotionTableState[rowKey(student)]?.loading" class="emotion-cards-shell">
+											<template
+												v-if="
+													!emotionTableState[rowKey(student)]?.loading &&
+													!emotionTableState[rowKey(student)]?.error &&
+													visibleEmotionCards(student).length === 0
+												"
+											>
+												<div class="emotion-inline-empty">
+													<el-empty description="暂无情绪识别记录" :image-size="56" />
+												</div>
+											</template>
+											<div v-else-if="!emotionTableState[rowKey(student)]?.error" class="emotion-cards-row">
+												<div class="records records--scroll">
+													<div
+														v-for="(record, i) in visibleEmotionCards(student)"
+														:key="`${record.time}-${i}-${record.rawType ?? ''}`"
+														class="record-card"
+													>
+														<div class="record-card-head">
+															<span class="record-time">{{ formatCardTime(record.time) }}</span>
+															<span :class="['emotion-pill emotion-pill--single', emotionClass(record.ai)]">{{ record.ai }}</span>
+														</div>
+														<div class="record-line"><span>识别分数</span><strong>{{ record.score }}</strong></div>
+														<div class="record-line"><span>用户自评</span><strong>{{ record.self || '无' }}</strong></div>
+													</div>
+												</div>
+												<button
+													type="button"
+													class="emotion-cards-fab"
+													:disabled="
+														emotionCardWindowStart(student) + EMOTION_CARD_WINDOW >= emotionCardWindowListLength(student) ||
+														!!emotionTableState[rowKey(student)]?.loading
+													"
+													aria-label="后一页识别记录"
+													@click="moveEmotionCardWindow(student, 1)"
+												>
+													›
+												</button>
 											</div>
 										</div>
 									</div>
@@ -177,9 +272,9 @@
 <script setup lang="ts" name="studentEmotionManage">
 import type { FormInstance } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
-import { customUserPage } from '/@/api/admin/customUser';
-import { emotionRecordPage } from '/@/api/admin/emotionRecord';
+import { emotionRecordPageByUser, postStudentEmotionBatchAnalysis, studentEmotionStatusByStudent, studentEmotionStatusPage } from '/@/api/admin/emotionRecord';
 import { schoolOrgTree } from '/@/api/admin/schoolOrgManage';
+import { useMessage, useMessageBox } from '/@/hooks/message';
 
 type EmotionRecord = {
 	time: string;
@@ -189,8 +284,29 @@ type EmotionRecord = {
 	rawType?: string;
 };
 
+/** 与 GET student-emotion-status 返回的 AdminStudentEmotionStatusVO 对齐 */
+type StudentEmotionStatusRow = {
+	id?: number | string;
+	studentId?: number | string;
+	userId?: string | number;
+	emotionStatus?: number | null;
+	abnormalInfo?: string | null;
+	checkTime?: string | null;
+	checkType?: string | null;
+	remark?: string | null;
+	createTime?: string | null;
+	updateTime?: string | null;
+	phone?: string | null;
+	studentCode?: string | null;
+	gender?: number | null;
+	genderText?: string | null;
+	orgFullText?: string | null;
+	realName?: string | null;
+};
+
 type StudentRow = {
 	userId?: string | number;
+	studentInfoId?: number;
 	loginAccount: string;
 	studentCode: string;
 	realName: string;
@@ -203,7 +319,7 @@ type StudentRow = {
 	studentClassId?: number | string;
 	emotionStatus: '正常' | '预警' | '异常' | '无';
 	lastTime: string;
-	records: EmotionRecord[];
+	statusRow?: StudentEmotionStatusRow | null;
 };
 
 type OrgOption = {
@@ -214,8 +330,24 @@ type OrgOption = {
 const queryRef = ref<FormInstance>();
 const showSearch = ref(true);
 const loading = ref(false);
+const batchAnalysisRunning = ref(false);
 const expandedKey = ref('');
+/** 展开区内横向卡片窗口起点（每次最多展示 6 张卡片） */
 const recordWindowStarts = reactive<Record<string, number>>({});
+const EMOTION_CARD_WINDOW = 6;
+const EMOTION_FETCH_PAGE_SIZE = 200;
+const emotionTableState = reactive<
+	Record<
+		string,
+		{
+			loading: boolean;
+			error: string;
+			cardRecords: EmotionRecord[];
+			total: number;
+		}
+	>
+>({});
+const statusRefreshByKey = reactive<Record<string, boolean>>({});
 
 const queryForm = reactive({
 	accountOrPhone: '',
@@ -253,138 +385,28 @@ const treeIndex = reactive({
 	classesByMajor: {} as Record<string, OrgOption[]>,
 });
 
-const emotionLabelMap: Record<string, string> = {
-	angry: '愤怒',
-	disgust: '厌恶',
-	fear: '恐惧',
-	happy: '开心',
-	neutral: '平静',
-	sad: '难过',
-	surprise: '惊喜',
-};
-
 const negativeEmotionSet = new Set(['angry', 'disgust', 'fear', 'sad']);
 
-const sampleStudents: StudentRow[] = [
-	{
-		loginAccount: '17034642999',
-		studentCode: '2024010101',
-		realName: '张明',
-		gender: '男',
-		phone: '17034642999',
-		warningReason: '近期未发现预警',
-		org: '信息工程学院 / 软件工程 / 2401班',
-		studentCollegeId: 1001,
-		studentMajorId: 2001,
-		studentClassId: 3001,
-		emotionStatus: '正常',
-		lastTime: '2026-05-04 09:18',
-		records: [
-			{ time: '2026-05-04 09:18', ai: '平静', score: 86, self: '正常', rawType: 'neutral' },
-			{ time: '2026-05-03 18:22', ai: '开心', score: 91, self: '轻松', rawType: 'happy' },
-			{ time: '2026-05-02 08:47', ai: '平静', score: 83, self: '无', rawType: 'neutral' },
-			{ time: '2026-05-01 20:04', ai: '平静', score: 80, self: '正常', rawType: 'neutral' },
-			{ time: '2026-04-30 09:12', ai: '开心', score: 88, self: '良好', rawType: 'happy' },
-			{ time: '2026-04-29 17:36', ai: '平静', score: 79, self: '无', rawType: 'neutral' },
-			{ time: '2026-04-28 20:10', ai: '平静', score: 84, self: '正常', rawType: 'neutral' },
-		],
-	},
-	{
-		loginAccount: '17034642008',
-		studentCode: '2024010108',
-		realName: '李欣',
-		gender: '女',
-		phone: '17034642008',
-		warningReason: '最近一次 AI 识别为难过，分数 77',
-		org: '信息工程学院 / 软件工程 / 2401班',
-		studentCollegeId: 1001,
-		studentMajorId: 2001,
-		studentClassId: 3001,
-		emotionStatus: '预警',
-		lastTime: '2026-05-04 08:55',
-		records: [
-			{ time: '2026-05-04 08:55', ai: '难过', score: 77, self: '压力较大', rawType: 'sad' },
-			{ time: '2026-05-03 19:10', ai: '平静', score: 68, self: '无', rawType: 'neutral' },
-			{ time: '2026-05-02 21:31', ai: '难过', score: 72, self: '疲惫', rawType: 'sad' },
-			{ time: '2026-05-01 17:06', ai: '平静', score: 79, self: '正常', rawType: 'neutral' },
-			{ time: '2026-04-30 12:18', ai: '开心', score: 85, self: '还好', rawType: 'happy' },
-			{ time: '2026-04-29 08:20', ai: '平静', score: 75, self: '无', rawType: 'neutral' },
-		],
-	},
-	{
-		loginAccount: '17034643112',
-		studentCode: '2024020312',
-		realName: '王一凡',
-		gender: '男',
-		phone: '17034643112',
-		warningReason: '连续出现预警情绪，最近一次为愤怒',
-		org: '心理学院 / 应用心理 / 2403班',
-		studentCollegeId: 1002,
-		studentMajorId: 2002,
-		studentClassId: 3002,
-		emotionStatus: '异常',
-		lastTime: '2026-05-04 10:12',
-		records: [
-			{ time: '2026-05-04 10:12', ai: '愤怒', score: 82, self: '烦躁', rawType: 'angry' },
-			{ time: '2026-05-03 16:48', ai: '难过', score: 79, self: '低落', rawType: 'sad' },
-			{ time: '2026-05-02 22:19', ai: '难过', score: 81, self: '无', rawType: 'sad' },
-			{ time: '2026-05-01 20:44', ai: '愤怒', score: 76, self: '压力大', rawType: 'angry' },
-			{ time: '2026-04-30 18:04', ai: '恐惧', score: 70, self: '紧张', rawType: 'fear' },
-			{ time: '2026-04-29 21:30', ai: '难过', score: 73, self: '疲惫', rawType: 'sad' },
-			{ time: '2026-04-28 19:24', ai: '平静', score: 65, self: '无', rawType: 'neutral' },
-		],
-	},
-	{
-		loginAccount: '17034643005',
-		studentCode: '2024030205',
-		realName: '陈雨',
-		gender: '女',
-		phone: '17034643005',
-		warningReason: '暂无情绪识别记录',
-		org: '外国语学院 / 英语 / 2402班',
-		studentCollegeId: 1003,
-		studentMajorId: 2003,
-		studentClassId: 3003,
-		emotionStatus: '无',
-		lastTime: '无',
-		records: [],
-	},
-	{
-		loginAccount: '17034642116',
-		studentCode: '2024010216',
-		realName: '赵然',
-		gender: '男',
-		phone: '17034642116',
-		warningReason: '近期未发现预警',
-		org: '信息工程学院 / 数据科学 / 2402班',
-		studentCollegeId: 1001,
-		studentMajorId: 2004,
-		studentClassId: 3004,
-		emotionStatus: '正常',
-		lastTime: '2026-05-04 07:52',
-		records: [
-			{ time: '2026-05-04 07:52', ai: '开心', score: 88, self: '良好', rawType: 'happy' },
-			{ time: '2026-05-03 13:20', ai: '平静', score: 84, self: '无', rawType: 'neutral' },
-			{ time: '2026-05-02 18:58', ai: '平静', score: 81, self: '正常', rawType: 'neutral' },
-			{ time: '2026-05-01 11:40', ai: '开心', score: 90, self: '开心', rawType: 'happy' },
-			{ time: '2026-04-30 22:06', ai: '平静', score: 77, self: '无', rawType: 'neutral' },
-			{ time: '2026-04-29 09:16', ai: '平静', score: 82, self: '正常', rawType: 'neutral' },
-		],
-	},
-];
-
 const filteredStudents = computed(() => {
+	const collegeLabel =
+		queryForm.studentCollegeId != null ? String(orgMaps.college[String(queryForm.studentCollegeId)] ?? '').trim() : '';
+	const majorLabel = queryForm.studentMajorId != null ? String(orgMaps.major[String(queryForm.studentMajorId)] ?? '').trim() : '';
+	const classLabel = queryForm.studentClassId != null ? String(orgMaps.clazz[String(queryForm.studentClassId)] ?? '').trim() : '';
+
 	return students.value.filter((student) => {
 		const accountOrPhone = queryForm.accountOrPhone.trim();
-		const matchAccountOrPhone = !accountOrPhone || student.loginAccount.includes(accountOrPhone);
+		const matchAccountOrPhone = !accountOrPhone || student.loginAccount.includes(accountOrPhone) || student.phone.includes(accountOrPhone);
+		const orgHaystack = String(student.statusRow?.orgFullText ?? student.org ?? '').trim();
+		const orgOk =
+			(!collegeLabel || orgHaystack.includes(collegeLabel)) &&
+			(!majorLabel || orgHaystack.includes(majorLabel)) &&
+			(!classLabel || orgHaystack.includes(classLabel));
 		return (
 			matchAccountOrPhone &&
 			(!queryForm.studentCode || student.studentCode.includes(queryForm.studentCode.trim())) &&
 			(!queryForm.realName || student.realName.includes(queryForm.realName.trim())) &&
 			(!queryForm.gender || student.gender === queryForm.gender) &&
-			(!queryForm.studentCollegeId || String(student.studentCollegeId ?? '') === String(queryForm.studentCollegeId)) &&
-			(!queryForm.studentMajorId || String(student.studentMajorId ?? '') === String(queryForm.studentMajorId)) &&
-			(!queryForm.studentClassId || String(student.studentClassId ?? '') === String(queryForm.studentClassId)) &&
+			orgOk &&
 			(!queryForm.emotionStatus || student.emotionStatus === queryForm.emotionStatus)
 		);
 	});
@@ -408,7 +430,43 @@ const statusCount = computed(() => {
 	);
 });
 
-const rowKey = (student: StudentRow) => String(student.userId ?? student.studentCode ?? student.phone ?? student.loginAccount);
+const rowKey = (student: StudentRow) =>
+	String(student.statusRow?.id ?? student.studentInfoId ?? student.userId ?? student.studentCode ?? student.phone ?? '');
+
+/** 与 GET /admin/record/emotion/user/{id}/page 的路径参数一致：user_base / 系统用户主键（兼容蛇形、嵌套） */
+function pickEmotionApiUserId(raw: any): string | number | undefined {
+	if (!raw || typeof raw !== 'object') return undefined;
+	const candidates = [
+		raw.userId,
+		raw.user_id,
+		raw.sysUserId,
+		raw.sys_user_id,
+		raw.userBaseId,
+		raw.user_base_id,
+		raw.loginUserId,
+		raw.login_user_id,
+		raw.user?.id,
+		raw.userBase?.id,
+		raw.user_base?.id,
+	];
+	for (const v of candidates) {
+		if (v === undefined || v === null) continue;
+		if (typeof v === 'string' && !String(v).trim()) continue;
+		return v as string | number;
+	}
+	return undefined;
+}
+
+function emotionApiUserId(student: StudentRow): string | number | undefined {
+	const direct = pickEmotionApiUserId({ userId: student.userId });
+	if (direct !== undefined) return direct;
+	return pickEmotionApiUserId(student.statusRow as any);
+}
+
+/** 原生 title / 悬浮提示用：完整组织链（筛选仍用 VO 的 orgFullText） */
+function orgFullTextFor(student: StudentRow): string {
+	return String(student.statusRow?.orgFullText ?? '').trim() || student.org || '';
+}
 
 const toggleGender = (gender: string) => {
 	queryForm.gender = queryForm.gender === gender ? '' : gender;
@@ -429,25 +487,6 @@ const toId = (...values: any[]) => {
 const pushUniqueOption = (list: OrgOption[], option: OrgOption) => {
 	if (!Number.isFinite(option.value) || !option.label) return;
 	if (!list.some((item) => item.value === option.value)) list.push(option);
-};
-
-const seedSampleOrgOptions = () => {
-	pushUniqueOption(treeIndex.colleges, { value: 1001, label: '信息工程学院' });
-	pushUniqueOption(treeIndex.colleges, { value: 1002, label: '心理学院' });
-	pushUniqueOption(treeIndex.colleges, { value: 1003, label: '外国语学院' });
-	treeIndex.majorsByCollege['1001'] = [
-		{ value: 2001, label: '软件工程' },
-		{ value: 2004, label: '数据科学' },
-	];
-	treeIndex.majorsByCollege['1002'] = [{ value: 2002, label: '应用心理' }];
-	treeIndex.majorsByCollege['1003'] = [{ value: 2003, label: '英语' }];
-	treeIndex.classesByMajor['2001'] = [{ value: 3001, label: '2401班' }];
-	treeIndex.classesByMajor['2002'] = [{ value: 3002, label: '2403班' }];
-	treeIndex.classesByMajor['2003'] = [{ value: 3003, label: '2402班' }];
-	treeIndex.classesByMajor['2004'] = [{ value: 3004, label: '2402班' }];
-	treeIndex.colleges.forEach((item) => (orgMaps.college[String(item.value)] = item.label));
-	Object.values(treeIndex.majorsByCollege).flat().forEach((item) => (orgMaps.major[String(item.value)] = item.label));
-	Object.values(treeIndex.classesByMajor).flat().forEach((item) => (orgMaps.clazz[String(item.value)] = item.label));
 };
 
 async function ensureOrgTreeLoaded() {
@@ -497,9 +536,8 @@ async function ensureOrgTreeLoaded() {
 			}
 			treeIndex.majorsByCollege[String(collegeId)] = majors;
 		}
-		if (!treeIndex.colleges.length) seedSampleOrgOptions();
 	} catch {
-		seedSampleOrgOptions();
+		// 组织树加载失败时保持空，不落假数据
 	}
 }
 
@@ -563,6 +601,35 @@ const statusClass = (status: string) => {
 	return 'status-none';
 };
 
+/** 整行背景：预警黄 / 异常红（与「情绪状态」列标签一致） */
+const rowStatusClass = (status: string) => {
+	if (status === '预警') return 'row-warning';
+	if (status === '异常') return 'row-abnormal';
+	return '';
+};
+
+const emotionLabelMap: Record<string, string> = {
+	angry: '愤怒',
+	disgust: '厌恶',
+	fear: '恐惧',
+	happy: '开心',
+	neutral: '平静',
+	sad: '难过',
+	surprise: '惊喜',
+};
+
+function normalizeEmotionRecord(raw: any): EmotionRecord {
+	const row = raw && typeof raw === 'object' && raw.record != null ? raw.record : raw;
+	const rawType = String(row?.aiEmotionType ?? row?.emotionType ?? row?.aiEmotion ?? '').toLowerCase();
+	return {
+		time: String(row?.judgeTime ?? row?.createTime ?? row?.assessTime ?? '无'),
+		ai: emotionLabelMap[rawType] ?? String(row?.aiEmotionLabel ?? row?.aiEmotionType ?? '无'),
+		score: row?.aiEmotionScore ?? row?.score ?? '无',
+		self: String(row?.selfEmotionType ?? row?.selfAssessment ?? row?.selfEmotion ?? row?.userSelfResult ?? '无'),
+		rawType,
+	};
+}
+
 const emotionClass = (ai: string) => {
 	const normalized = String(ai || '').toLowerCase();
 	if (normalized.includes('开心') || normalized.includes('happy')) return 'emotion-happy';
@@ -572,37 +639,112 @@ const emotionClass = (ai: string) => {
 	return 'emotion-neutral';
 };
 
-const recordStart = (student: StudentRow) => recordWindowStarts[rowKey(student)] ?? 0;
+function formatCardTime(time: string): string {
+	const s = formatDisplayTime(time);
+	return s || time || '—';
+}
 
-const normalizedRecords = (student: StudentRow) => {
-	return student.records.length
-		? student.records
-		: [{ time: '暂无近期情绪识别记录', ai: '无', score: '无', self: '无', rawType: '' }];
-};
+function emotionPanelKey(student: StudentRow) {
+	return rowKey(student);
+}
 
-const visibleRecords = (student: StudentRow) => {
-	const records = normalizedRecords(student);
-	return records.slice(recordStart(student), recordStart(student) + 6);
-};
+function emotionCardWindowListLength(student: StudentRow): number {
+	return emotionTableState[emotionPanelKey(student)]?.cardRecords?.length ?? 0;
+}
 
-const recordWindowText = (student: StudentRow) => {
-	const total = normalizedRecords(student).length;
-	const start = recordStart(student) + 1;
-	const end = Math.min(recordStart(student) + 6, total);
-	return `${start}-${end} / ${total}`;
-};
+function emotionCardWindowStart(student: StudentRow): number {
+	return recordWindowStarts[emotionPanelKey(student)] ?? 0;
+}
 
-const moveRecordWindow = (student: StudentRow, delta: number) => {
-	const key = rowKey(student);
-	const max = Math.max(0, normalizedRecords(student).length - 6);
-	const next = Math.min(max, Math.max(0, recordStart(student) + delta));
+function visibleEmotionCards(student: StudentRow): EmotionRecord[] {
+	const key = emotionPanelKey(student);
+	const list = emotionTableState[key]?.cardRecords ?? [];
+	const start = recordWindowStarts[key] ?? 0;
+	return list.slice(start, start + EMOTION_CARD_WINDOW);
+}
+
+function emotionCardWindowText(student: StudentRow): string {
+	const key = emotionPanelKey(student);
+	const st = emotionTableState[key];
+	const list = st?.cardRecords ?? [];
+	const total = st && st.total > 0 ? st.total : list.length;
+	if (!list.length) return `0 / ${total}`;
+	const start = recordWindowStarts[key] ?? 0;
+	const end = Math.min(start + EMOTION_CARD_WINDOW, list.length);
+	return `${start + 1}-${end} / ${total}`;
+}
+
+function moveEmotionCardWindow(student: StudentRow, delta: number) {
+	const key = emotionPanelKey(student);
+	const list = emotionTableState[key]?.cardRecords ?? [];
+	const max = Math.max(0, list.length - EMOTION_CARD_WINDOW);
+	const next = Math.min(max, Math.max(0, (recordWindowStarts[key] ?? 0) + delta));
 	recordWindowStarts[key] = next;
-};
+}
 
-const toggleExpand = (student: StudentRow) => {
+function ensureEmotionTableState(key: string) {
+	let s = emotionTableState[key];
+	if (!s) {
+		s = { loading: false, error: '', cardRecords: [], total: 0 };
+		emotionTableState[key] = s;
+	}
+	return s;
+}
+
+async function fetchEmotionRecordPage(student: StudentRow) {
 	const key = rowKey(student);
-	expandedKey.value = expandedKey.value === key ? '' : key;
-	if (expandedKey.value) recordWindowStarts[key] = recordWindowStarts[key] ?? 0;
+	const uid = emotionApiUserId(student);
+	const st = ensureEmotionTableState(key);
+	if (uid === undefined) {
+		st.error =
+			'当前行未解析到用户主键 userId（user_base.id），无法请求 GET /admin/record/emotion/user/{id}/page。请确认汇总接口已返回 userId。';
+		st.cardRecords = [];
+		st.total = 0;
+		return;
+	}
+	st.loading = true;
+	st.error = '';
+	try {
+		const res: any = await emotionRecordPageByUser(uid, {
+			current: 1,
+			size: EMOTION_FETCH_PAGE_SIZE,
+		});
+		if (res.code !== 0 && res.code !== 200) {
+			st.error = res.msg || '加载失败';
+			st.cardRecords = [];
+			st.total = 0;
+			useMessage().error(st.error);
+			return;
+		}
+		const page = res.data || {};
+		const list = Array.isArray(page.records) ? page.records : [];
+		const cards = list
+			.map((it: any) => normalizeEmotionRecord(it))
+			.sort((a, b) => String(b.time).localeCompare(String(a.time)));
+		st.cardRecords = cards;
+		st.total = Number(page.total ?? cards.length);
+	} catch (e: any) {
+		st.error = e?.msg || e?.message || '不允许访问';
+		st.cardRecords = [];
+		st.total = 0;
+		useMessage().error(st.error);
+	} finally {
+		st.loading = false;
+	}
+}
+
+const toggleExpand = async (student: StudentRow) => {
+	const key = rowKey(student);
+	if (expandedKey.value === key) {
+		expandedKey.value = '';
+		delete emotionTableState[key];
+		delete recordWindowStarts[key];
+		return;
+	}
+	expandedKey.value = key;
+	recordWindowStarts[key] = 0;
+	const st = ensureEmotionTableState(key);
+	await fetchEmotionRecordPage(student);
 };
 
 const getEmotionStatus = (records: EmotionRecord[]): StudentRow['emotionStatus'] => {
@@ -625,78 +767,252 @@ const getWarningReason = (records: EmotionRecord[], status: StudentRow['emotionS
 	return `最近一次 AI 识别为${latest?.ai || '异常情绪'}，分数 ${latest?.score ?? '无'}`;
 };
 
-const normalizeEmotionRecord = (record: any): EmotionRecord => {
-	const rawType = String(record.aiEmotionType ?? record.emotionType ?? record.aiEmotion ?? '').toLowerCase();
+/** emotionStatus：1 正常 2 预警 3 异常（与 StudentEmotionStatus 一致） */
+const apiEmotionStatusToLabel = (v: unknown): StudentRow['emotionStatus'] | null => {
+	if (v === null || v === undefined || v === '') return null;
+	const n = Number(v);
+	if (n === 1) return '正常';
+	if (n === 2) return '预警';
+	if (n === 3) return '异常';
+	return null;
+};
+
+/** abnormalInfo 为占位「暂无AI情绪评估记录」时，列表情绪状态展示为「无」（与后端占位行一致） */
+function isNoAiEvaluationPlaceholder(abnormalInfo?: string | null): boolean {
+	const compact = String(abnormalInfo ?? '').replace(/\s+/g, '');
+	if (!compact) return false;
+	return compact.includes('暂无AI情绪评估记录') || compact.toLowerCase().includes('暂无ai情绪评估记录');
+}
+
+function resolveEmotionStatusLabel(statusRow: StudentEmotionStatusRow | null | undefined, records: EmotionRecord[]): StudentRow['emotionStatus'] {
+	if (statusRow && isNoAiEvaluationPlaceholder(statusRow.abnormalInfo)) return '无';
+	const fromApi = statusRow ? apiEmotionStatusToLabel(statusRow.emotionStatus) : null;
+	if (fromApi) return fromApi;
+	return getEmotionStatus(records);
+}
+
+const formatDisplayTime = (v: unknown): string => {
+	const s = String(v ?? '').trim();
+	if (!s) return '';
+	const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(s);
+	if (m) return `${m[1]} ${m[2]}`;
+	const m2 = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(s);
+	if (m2) return `${m2[1]} ${m2[2]}`;
+	return s.length > 19 ? s.slice(0, 19) : s;
+};
+
+/** `orgFullText`（学院 · 专业 · …）仅展示学院与专业，与列表「组织归属」列一致 */
+function formatOrgCollegeMajorOnly(orgFullText: string): string {
+	const s = String(orgFullText ?? '').trim();
+	if (!s) return '';
+	const parts = s
+		.split(/\s*·\s*/)
+		.map((p) => p.trim())
+		.filter(Boolean);
+	if (!parts.length) return s;
+	if (parts.length <= 2) return parts.join(' · ');
+	return `${parts[0]} · ${parts[1]}`;
+}
+
+function mapRawToStatusRow(raw: any): StudentEmotionStatusRow | null {
+	if (!raw || typeof raw !== 'object') return null;
 	return {
-		time: String(record.judgeTime ?? record.createTime ?? record.assessTime ?? '无'),
-		ai: emotionLabelMap[rawType] ?? String(record.aiEmotionLabel ?? record.aiEmotionType ?? '无'),
-		score: record.aiEmotionScore ?? record.score ?? '无',
-		self: String(record.selfEmotionType ?? record.selfAssessment ?? record.selfEmotion ?? record.userSelfResult ?? '无'),
-		rawType,
+		id: raw.id,
+		studentId: raw.studentId,
+		userId: pickEmotionApiUserId(raw),
+		emotionStatus: raw.emotionStatus,
+		abnormalInfo: raw.abnormalInfo,
+		checkTime: raw.checkTime,
+		checkType: raw.checkType,
+		remark: raw.remark,
+		createTime: raw.createTime,
+		updateTime: raw.updateTime,
+		phone: raw.phone,
+		studentCode: raw.studentCode,
+		gender: raw.gender,
+		genderText: raw.genderText,
+		orgFullText: raw.orgFullText,
+		realName: raw.realName,
 	};
-};
+}
 
-const formatOrgName = (row: any, studentCollegeId?: number, studentMajorId?: number, studentClassId?: number) => {
-	const fromRow = row.orgAffiliation ?? row.orgName ?? row.deptName;
-	if (fromRow) return String(fromRow);
-	const parts = [
-		studentCollegeId !== undefined ? orgMaps.college[String(studentCollegeId)] ?? row.collegeName : row.collegeName,
-		studentMajorId !== undefined ? orgMaps.major[String(studentMajorId)] ?? row.majorName : row.majorName,
-		studentClassId !== undefined ? orgMaps.clazz[String(studentClassId)] ?? row.className : row.className,
-	].filter(Boolean);
-	return parts.length ? parts.join(' / ') : '组织未配置';
-};
+function normalizeStudentFromStatusVo(raw: any): StudentRow {
+	const statusRow = mapRawToStatusRow(raw);
+	const records: EmotionRecord[] = [];
+	const emotionStatus = resolveEmotionStatusLabel(statusRow, records);
+	let warningReason = String(statusRow?.remark ?? statusRow?.abnormalInfo ?? '').trim();
+	if (!warningReason) warningReason = getWarningReason(records, emotionStatus);
+	const lastTime = formatDisplayTime(statusRow?.checkTime) || '无';
+	const sid = toId(raw.studentId);
+	const genderStr =
+		String(statusRow?.genderText ?? '').trim() ||
+		(Number(raw.gender) === 1 ? '男' : Number(raw.gender) === 2 ? '女' : Number(raw.gender) === 0 ? '未知' : '');
 
-const normalizeStudent = (row: any, allRecords: any[]): StudentRow => {
-	const userId = row.userId ?? row.id;
-	const phone = String(row.phone ?? row.mobile ?? row.loginAccount ?? row.username ?? '');
-	const studentCode = String(row.studentCode ?? row.workCode ?? '');
-	const studentCollegeId = toId(row.studentCollegeId, row.collegeId, row.student?.collegeId);
-	const studentMajorId = toId(row.studentMajorId, row.majorId, row.student?.majorId);
-	const studentClassId = toId(row.studentClassId, row.classId, row.student?.classId);
-	const records = allRecords
-		.filter((item) => {
-			const r = item?.record ?? item;
-			return (
-				String(item.userId ?? r.userId ?? '') === String(userId ?? '') ||
-				(phone && String(item.phone ?? r.phone ?? '') === phone) ||
-				(studentCode && String(item.studentCode ?? item.workCode ?? '') === studentCode)
-			);
-		})
-		.map((item) => normalizeEmotionRecord(item?.record ?? item))
-		.sort((a, b) => String(b.time).localeCompare(String(a.time)));
-	const emotionStatus = getEmotionStatus(records);
 	return {
-		userId,
-		loginAccount: phone,
-		studentCode,
-		realName: String(row.realName ?? row.name ?? row.nickname ?? ''),
-		gender: String(row.genderLabel ?? row.genderName ?? (String(row.gender) === '1' ? '男' : String(row.gender) === '2' ? '女' : row.gender ?? '')),
-		phone,
-		warningReason: getWarningReason(records, emotionStatus),
-		org: formatOrgName(row, studentCollegeId, studentMajorId, studentClassId),
-		studentCollegeId,
-		studentMajorId,
-		studentClassId,
+		userId: pickEmotionApiUserId(raw) ?? undefined,
+		studentInfoId: sid,
+		loginAccount: String(raw.phone ?? ''),
+		studentCode: String(raw.studentCode ?? ''),
+		realName: String(raw.realName ?? raw.name ?? raw.nickname ?? ''),
+		gender: genderStr || '未知',
+		phone: String(raw.phone ?? ''),
+		warningReason,
+		org: formatOrgCollegeMajorOnly(String(raw.orgFullText ?? '')),
+		studentCollegeId: undefined,
+		studentMajorId: undefined,
+		studentClassId: undefined,
 		emotionStatus,
-		lastTime: records[0]?.time ?? '无',
-		records,
+		lastTime,
+		statusRow,
 	};
-};
+}
+
+function applyStatusVoToRow(target: StudentRow, raw: any, statusRow: StudentEmotionStatusRow | null) {
+	if (raw && typeof raw === 'object') {
+		if (raw.phone != null) target.phone = String(raw.phone);
+		target.loginAccount = String(raw.phone ?? target.loginAccount ?? '');
+		if (raw.studentCode != null) target.studentCode = String(raw.studentCode);
+		const gn = String(raw.genderText ?? '').trim();
+		target.gender =
+			gn || (Number(raw.gender) === 1 ? '男' : Number(raw.gender) === 2 ? '女' : Number(raw.gender) === 0 ? '未知' : target.gender);
+		if (raw.orgFullText != null) target.org = formatOrgCollegeMajorOnly(String(raw.orgFullText));
+		const rn = String(raw.realName ?? raw.name ?? raw.nickname ?? '').trim();
+		if (rn) target.realName = rn;
+		const uid = pickEmotionApiUserId(raw);
+		if (uid !== undefined) target.userId = uid;
+	}
+	target.statusRow = statusRow;
+	const noRecords: EmotionRecord[] = [];
+	target.emotionStatus = resolveEmotionStatusLabel(statusRow, noRecords);
+	target.warningReason =
+		String(statusRow?.remark ?? statusRow?.abnormalInfo ?? '').trim() || getWarningReason(noRecords, target.emotionStatus);
+	target.lastTime = formatDisplayTime(statusRow?.checkTime) || '无';
+}
+
+function emotionStatusToApiFilter(): number | undefined {
+	const em = String(queryForm.emotionStatus || '').trim();
+	if (em === '正常') return 1;
+	if (em === '预警') return 2;
+	if (em === '异常') return 3;
+	return undefined;
+}
+
+/** GET …/by-student/{studentId}，刷新当前行汇总展示 */
+async function refreshStudentEmotionStatus(student: StudentRow) {
+	const key = rowKey(student);
+	const sid = student.studentInfoId;
+	if (sid == null || sid === undefined) {
+		useMessage().warning('该学生缺少 student_info.id，无法调用 by-student 接口');
+		return;
+	}
+	statusRefreshByKey[key] = true;
+	try {
+		const res: any = await studentEmotionStatusByStudent(sid);
+		if (res.code !== 0 && res.code !== 200) {
+			useMessage().error(res.msg || '查询失败');
+			return;
+		}
+		const idx = students.value.findIndex((s) => rowKey(s) === key);
+		if (idx < 0) return;
+		const u = students.value[idx];
+		if (res.data) {
+			const statusRow = mapRawToStatusRow(res.data);
+			applyStatusVoToRow(u, res.data, statusRow);
+			useMessage().success('已刷新该生汇总状态');
+		} else {
+			useMessage().success('该生暂无汇总行');
+		}
+	} catch (e: any) {
+		useMessage().error(e?.msg || e?.message || '请求失败');
+	} finally {
+		statusRefreshByKey[key] = false;
+	}
+}
+
+async function runBatchEmotionAnalysis() {
+	try {
+		await useMessageBox().confirm(
+			'将连续调用 POST /admin/student/emotion/analysis，按批写入 student_emotion_status（含无识别记录时的占位行）。学生较多时会自动多批请求，耗时可能较长，请勿关闭页面。'
+		);
+	} catch {
+		return;
+	}
+	batchAnalysisRunning.value = true;
+	let after: number | null = null;
+	let batch = 0;
+	let sumBackfilled = 0;
+	let sumSteady = 0;
+	let sumFailed = 0;
+	try {
+		while (true) {
+			batch += 1;
+			const body: Record<string, any> = {};
+			if (after != null && Number.isFinite(after)) {
+				body.afterStudentId = after;
+			}
+			const res: any = await postStudentEmotionBatchAnalysis(body);
+			if (res.code !== 0 && res.code !== 200) {
+				useMessage().error(res.msg || '批量分析失败');
+				break;
+			}
+			const d = res.data || {};
+			sumBackfilled += Number(d.backfilled ?? 0);
+			sumSteady += Number(d.steadyUpdated ?? 0);
+			sumFailed += Number(d.failed ?? 0);
+
+			const next = d.nextAfterStudentId;
+			if (next == null || next === '' || next === undefined) {
+				useMessage().success(
+					`批量分析完成，共 ${batch} 批。累计：回填 ${sumBackfilled}，稳态 ${sumSteady}，失败 ${sumFailed}（各批之和，仅供参考）`
+				);
+				break;
+			}
+			const n = Number(next);
+			if (!Number.isFinite(n)) {
+				useMessage().success(`批量分析完成（${batch} 批）。累计：回填 ${sumBackfilled}，稳态 ${sumSteady}，失败 ${sumFailed}`);
+				break;
+			}
+			after = n;
+			if (batch >= 500) {
+				useMessage().warning('已执行 500 批，为防止异常死循环已停止。可联系后端检查 nextAfterStudentId。');
+				break;
+			}
+		}
+	} catch (e: any) {
+		useMessage().error(e?.msg || e?.message || '请求失败');
+	} finally {
+		batchAnalysisRunning.value = false;
+		await loadStudents();
+	}
+}
 
 async function loadStudents() {
 	loading.value = true;
 	try {
 		await ensureOrgTreeLoaded();
-		const [userRes, recordRes] = await Promise.all([
-			customUserPage({ userType: 'student', current: 1, size: 200 }),
-			emotionRecordPage({ current: 1, size: 500 }),
-		]);
-		const userRows = Array.isArray(userRes?.data?.records) ? userRes.data.records : [];
-		const recordRows = Array.isArray(recordRes?.data?.records) ? recordRes.data.records : [];
-		students.value = userRows.length ? userRows.map((row: any) => normalizeStudent(row, recordRows)) : sampleStudents;
-	} catch {
-		students.value = sampleStudents;
+		Object.keys(emotionTableState).forEach((k) => delete emotionTableState[k]);
+		Object.keys(statusRefreshByKey).forEach((k) => delete statusRefreshByKey[k]);
+
+		const statusParams: Record<string, any> = { current: 1, size: 2000 };
+		const es = emotionStatusToApiFilter();
+		if (es !== undefined) statusParams.emotionStatus = es;
+
+		const statusRes = await studentEmotionStatusPage(statusParams).catch((err: any) => {
+			console.warn('[学生情绪管理] GET /admin/student/emotion/student-emotion-status/page 失败', err);
+			return null;
+		});
+		let statusRows: any[] = [];
+		if (statusRes != null && (statusRes.code === 0 || statusRes.code === 200)) {
+			const d = (statusRes as any)?.data;
+			statusRows = Array.isArray(d?.records) ? d.records : [];
+		}
+		if (!statusRows.length) {
+			useMessage().warning('暂无汇总数据');
+		}
+		students.value = statusRows.map((raw: any) => normalizeStudentFromStatusVo(raw));
+	} catch (e: any) {
+		students.value = [];
+		useMessage().error(e?.msg || e?.message || '加载失败');
 	} finally {
 		pagination.current = 1;
 		expandedKey.value = '';
@@ -864,6 +1180,22 @@ onMounted(loadStudents);
 .student-table td:last-child {
 	border-right: 0;
 }
+.student-table td.cell-reason {
+	white-space: normal;
+	vertical-align: top;
+}
+.student-table td.cell-reason .cell-reason__text {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+	line-height: 1.45;
+	max-height: calc(1.45em * 3 + 2px);
+	cursor: default;
+}
+.student-table td.cell-org {
+	cursor: default;
+}
 .student-table th:nth-child(1),
 .student-table td:nth-child(1) {
 	width: 40px;
@@ -890,7 +1222,11 @@ onMounted(loadStudents);
 }
 .student-table th:nth-child(7),
 .student-table td:nth-child(7) {
-	width: 220px;
+	width: 300px;
+}
+.student-table th:nth-child(8),
+.student-table td:nth-child(8) {
+	width: 200px;
 }
 .student-table th:nth-child(9),
 .student-table td:nth-child(9) {
@@ -925,11 +1261,33 @@ td.select-cell {
 	vertical-align: middle;
 	padding: 0;
 }
-tbody tr.user-row:nth-child(4n + 1) td {
+tbody tr.user-row:nth-child(4n + 1):not(.row-warning):not(.row-abnormal) td {
 	background: #fffdf8;
 }
-tbody tr.user-row:hover td {
+tbody tr.user-row:hover:not(.row-warning):not(.row-abnormal) td {
 	background: #dbeafe;
+}
+/* 预警：整行琥珀黄底 + 左侧色条 */
+tbody tr.user-row.row-warning td {
+	background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%) !important;
+	border-bottom-color: #fcd34d !important;
+}
+tbody tr.user-row.row-warning td:first-of-type {
+	box-shadow: inset 4px 0 0 0 #f59e0b;
+}
+tbody tr.user-row.row-warning:hover td {
+	background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%) !important;
+}
+/* 异常：整行浅红底 + 左侧色条 */
+tbody tr.user-row.row-abnormal td {
+	background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%) !important;
+	border-bottom-color: #fca5a5 !important;
+}
+tbody tr.user-row.row-abnormal td:first-of-type {
+	box-shadow: inset 4px 0 0 0 #dc2626;
+}
+tbody tr.user-row.row-abnormal:hover td {
+	background: linear-gradient(180deg, #fee2e2 0%, #fecaca 100%) !important;
 }
 .status-tag,
 .gender-tag,
@@ -951,14 +1309,16 @@ tbody tr.user-row:hover td {
 	border-color: rgba(49, 121, 90, 0.22);
 }
 .status-warning {
-	color: #c47a19;
-	background: rgba(245, 158, 11, 0.16);
-	border-color: rgba(245, 158, 11, 0.26);
+	color: #92400e;
+	background: #fef08a;
+	border-color: #f59e0b;
+	font-weight: 800;
 }
 .status-abnormal {
-	color: #c2415b;
-	background: rgba(244, 63, 94, 0.13);
-	border-color: rgba(244, 63, 94, 0.24);
+	color: #991b1b;
+	background: #fecaca;
+	border-color: #ef4444;
+	font-weight: 800;
 }
 .status-none {
 	color: #64748b;
@@ -992,14 +1352,34 @@ tbody tr.user-row:hover td {
 .view-link.expanded::before {
 	content: "-";
 }
+.view-link--no-uid {
+	color: #94a3b8;
+}
+.view-link--no-uid::before {
+	color: #cbd5e1;
+}
 .detail-cell {
 	padding: 0 !important;
 	background: #f8fbff !important;
+}
+tbody tr.detail-row.row-warning .detail-cell {
+	background: #fffbeb !important;
+}
+tbody tr.detail-row.row-abnormal .detail-cell {
+	background: #fef2f2 !important;
 }
 .detail-panel {
 	padding: 14px;
 	border-top: 1px solid #dbe7fb;
 	background: linear-gradient(180deg, #f8fbff 0%, #fffdf8 100%);
+}
+tbody tr.detail-row.row-warning .detail-panel {
+	border-top-color: #fbbf24;
+	background: linear-gradient(180deg, #fffbeb 0%, #f8fbff 100%);
+}
+tbody tr.detail-row.row-abnormal .detail-panel {
+	border-top-color: #f87171;
+	background: linear-gradient(180deg, #fef2f2 0%, #f8fbff 100%);
 }
 .detail-title {
 	display: flex;
@@ -1015,17 +1395,70 @@ tbody tr.user-row:hover td {
 	gap: 4px;
 	min-width: 0;
 }
-.detail-title span,
-.record-window-count {
+.detail-title span {
 	color: #64748b;
 	font-size: 12px;
 	font-weight: 400;
+}
+.record-window-count {
+	color: #64748b;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.status-meta {
+	display: block;
+	margin-top: 2px;
+	color: #64748b;
+	font-size: 12px;
 }
 .record-window-tools {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
 	flex: 0 0 auto;
+}
+.record-fetch-error {
+	margin: 0 0 10px;
+	color: #c2415b;
+	font-size: 13px;
+}
+.emotion-expand-panel {
+	border-radius: 10px;
+}
+.emotion-cards-shell {
+	min-height: 120px;
+	position: relative;
+}
+.emotion-inline-empty {
+	padding: 16px 0 8px;
+}
+.emotion-cards-row {
+	display: flex;
+	align-items: stretch;
+	gap: 10px;
+}
+.emotion-cards-row .records {
+	flex: 1;
+	min-width: 0;
+}
+.emotion-cards-fab {
+	flex: 0 0 40px;
+	align-self: center;
+	width: 40px;
+	height: 44px;
+	border-radius: 10px;
+	border: 1px solid #d8e2f1;
+	background: linear-gradient(180deg, #fff, #f3f7ff);
+	color: #315fd5;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+	box-shadow: 0 2px 8px rgba(49, 95, 213, 0.12);
+}
+.emotion-cards-fab:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
 }
 .record-nav {
 	width: 30px;
@@ -1044,6 +1477,9 @@ tbody tr.user-row:hover td {
 	background: #f8fafc;
 	cursor: not-allowed;
 }
+.records--scroll {
+	min-height: 100px;
+}
 .records {
 	display: grid;
 	grid-template-columns: repeat(6, minmax(132px, 1fr));
@@ -1051,15 +1487,30 @@ tbody tr.user-row:hover td {
 }
 .record-card {
 	border: 1px solid #e5edf8;
-	border-radius: 8px;
+	border-radius: 10px;
 	background: #fff;
-	padding: 10px;
+	padding: 10px 10px 12px;
 	min-width: 0;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+.record-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+.record-card-head .emotion-pill--single {
+	flex-shrink: 0;
+	max-width: 48%;
+	justify-content: flex-end;
 }
 .record-time {
-	margin-bottom: 8px;
 	color: #64748b;
 	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .record-line {
 	display: flex;
@@ -1072,6 +1523,15 @@ tbody tr.user-row:hover td {
 .record-line strong {
 	color: #1f2937;
 	font-weight: 700;
+}
+.emotion-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 700;
+	border: 1px solid transparent;
 }
 .emotion-happy {
 	color: #8a5a00;
@@ -1112,8 +1572,8 @@ tbody tr.user-row:hover td {
 	background: #f5f9ff;
 }
 @media (max-width: 1100px) {
-	.records {
-		grid-template-columns: repeat(3, minmax(150px, 1fr));
+	.emotion-cards-row .records {
+		grid-template-columns: repeat(3, minmax(140px, 1fr));
 	}
 }
 @media (max-width: 760px) {
@@ -1121,7 +1581,7 @@ tbody tr.user-row:hover td {
 		align-items: flex-start;
 		flex-direction: column;
 	}
-	.records {
+	.emotion-cards-row .records {
 		grid-template-columns: 1fr;
 	}
 	.query-actions-row {

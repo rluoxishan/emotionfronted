@@ -1,7 +1,7 @@
 <template>
   <view class="face-page">
+    <AppNavBar title="人脸与识别" variant="cloud" />
     <view class="card">
-      <view class="title">人脸信息</view>
       <view v-if="!faceUrl" class="empty">
         <text>暂无人脸信息</text>
       </view>
@@ -17,6 +17,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { getUserProfile } from '@/api/auth.js';
 
 const faceUrl = ref('');
@@ -51,7 +52,6 @@ const preview = () => {
 <style scoped>
 .face-page { min-height: 100vh; background: #EDEDED; padding: 24rpx; box-sizing: border-box; }
 .card { background: #fff; border-radius: 18rpx; padding: 24rpx; border: 1px solid #e9eef2; }
-.title { font-size: 34rpx; font-weight: 700; color: #20313f; margin-bottom: 18rpx; }
 .empty { padding: 80rpx 0; text-align: center; color: #9aa7b0; font-size: 28rpx; }
 .img-wrap { position: relative; border-radius: 18rpx; overflow: hidden; border: 1px solid #eef1f4; }
 .img { width: 100%; height: 520rpx; background: #f7f7f7; }

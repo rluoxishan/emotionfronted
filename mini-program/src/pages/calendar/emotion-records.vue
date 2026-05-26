@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AppNavBar title="历史识别记录" variant="mint" />
     <view v-if="loading && records.length === 0" class="state">加载中...</view>
     <view v-else-if="!loading && records.length === 0" class="state">暂无识别记录</view>
     <view v-else class="list">
@@ -70,7 +71,9 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue";
+import { ref } from "vue";
+import { onShow } from "@dcloudio/uni-app";
+import AppNavBar from "@/components/AppNavBar.vue";
 import {
   fetchMyEmotionRecordPage,
   fetchMySelfAssessmentPage,
@@ -188,7 +191,8 @@ const preview = (url) => {
   uni.previewImage({ urls: [url], current: url });
 };
 
-onMounted(() => {
+/** 从栈内返回或再次进入时刷新列表（新增识别后不必重登） */
+onShow(() => {
   loadPage(true);
 });
 </script>

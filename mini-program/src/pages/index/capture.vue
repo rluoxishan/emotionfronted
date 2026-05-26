@@ -1,6 +1,7 @@
 <template>
   <view class="capture-home">
-    <view class="main-view" :class="{ 'blur-bg': isPopupVisible }">
+    <AppNavBar title="情绪日历与打卡" :show-back="false" variant="mint" />
+    <view class="main-view">
       
       <view class="header-section">
         <view class="header-left">
@@ -18,59 +19,84 @@
         <view class="week-header">
           <text v-for="day in ['日', '一', '二', '三', '四', '五', '六']" :key="day" class="week-text">{{ day }}</text>
         </view>
-        <view class="calendar-grid">
-          <view v-for="(cell, idx) in calendarCells" :key="idx" class="cal-cell">
-            <text v-if="!cell.empty" class="cal-date">{{ cell.date }}</text>
+        <view class="calendar-grid" :style="calendarGridStyle">
+          <view
+            v-for="(cell, idx) in calendarCells"
+            :key="idx"
+            class="cal-cell"
+            :class="{ 'cal-cell--today': !cell.empty && cell.fullDate === todayFullDate }"
+          >
+            <text
+              v-if="!cell.empty"
+              class="cal-date"
+              :class="{ 'cal-date--today': cell.fullDate === todayFullDate }"
+            >{{ cell.date }}</text>
             <view v-if="!cell.empty" class="cal-icon" :class="cell.mood ? 'has-mood mood-' + cell.rawMood : ''">
               <text v-if="cell.mood" class="mood-emoji">{{ cell.mood }}</text>
-              <text v-else class="cloud-emoji">☁️</text>
+              <text v-else :class="['cloud-emoji', cloudEmojiClass(cell)]">☁️</text>
             </view>
           </view>
         </view>
       </view>
 
       <view class="bottom-action-bar">
-        <button class="action-btn btn-left" @click="showLatestResult">
-          <text class="btn-icon">⭐</text> <text class="btn-text">识别结果</text>
+        <button class="action-btn btn-left" :loading="loadingTodayResults" @click="showLatestResult">
+          <text class="btn-line">⭐识别结果</text>
         </button>
         <button class="action-btn btn-right" @click="openPopup('form')">
-          <text class="btn-icon">📷</text> <text class="btn-text">记录今天的情绪吧</text>
+          <text class="btn-line">📷记录今天的情绪吧</text>
         </button>
       </view>
     </view>
 
-    <view v-if="isPopupVisible" class="popup-overlay" @click="closePopup">
-      <view class="popup-container" @click.stop>
+    <view
+      v-if="isPopupVisible"
+      class="capture-modal-overlay"
+      @click="closePopup"
+      @touchmove.stop.prevent="blockModalScrollBehind"
+    >
+      <view
+        class="capture-modal-sheet"
+        :class="{ 'capture-modal-sheet--result': popupState === 'result' }"
+        @click.stop
+        @touchmove.stop.prevent="blockModalScrollBehind"
+      >
         <view class="close-btn" @click="closePopup">✕</view>
-        
-        <view class="popup-content-fixed">
+
+        <view class="capture-modal-body">
+          <view v-if="popupState === 'form'" class="capture-sheet-title">记录今日情绪</view>
 
           <view v-if="popupState === 'form'" class="form-state">
-            <view class="circle-selector-wrapper">
-              <view class="circle-dashed">
-                <view class="inner-circle-dashed"></view>
-                
-                <view class="center-photo" @click="handleCapture">
-                  <image v-if="currentPhoto" class="preview-img" :src="currentPhoto" mode="aspectFill"></image>
-                  <view v-else class="upload-placeholder">
-                    <image class="placeholder-icon" src="https://img.icons8.com/ios-filled/50/737373/user-male-circle.png" />
-                    <text class="upload-hint">点击传图</text>
+            <view class="form-mood-panel">
+              <view class="circle-selector-wrapper">
+                <view class="circle-dashed">
+                  <view class="inner-circle-dashed"></view>
+
+                  <view class="center-photo" @click="handleCapture">
+                    <image v-if="currentPhoto" class="preview-img" :src="currentPhoto" mode="aspectFill"></image>
+                    <view v-else class="upload-placeholder">
+                      <image class="placeholder-icon" src="https://img.icons8.com/ios-filled/50/737373/user-male-circle.png" />
+                      <text class="upload-hint">点击传图</text>
+                    </view>
+                  </view>
+
+                  <view
+                    v-for="(item, index) in moodOptions"
+                    :key="item.value"
+                    class="mood-orb"
+                    :class="{ active: selectedMood === item.value }"
+                    :style="getOrbStyle(index, moodOptions.length)"
+                    @click="selectMood(item.value)"
+                  >
+                    <text class="orb-emoji">{{ item.emoji }}</text>
+                    <view v-if="selectedMood === item.value" class="active-badge">❤️</view>
                   </view>
                 </view>
-
-                <view 
-                  v-for="(item, index) in moodOptions" :key="item.value"
-                  class="mood-orb" :class="{ 'active': selectedMood === item.value }"
-                  :style="getOrbStyle(index, moodOptions.length)" @click="selectMood(item.value)"
-                >
-                  <text class="orb-emoji">{{ item.emoji }}</text>
-                  <view v-if="selectedMood === item.value" class="active-badge">❤️</view>
-                </view>
               </view>
-            </view>
 
-            <view class="section-divider">
-              <text class="divider-text">请选择一个图标代表今天的情绪</text>
+              <view class="section-divider">
+                <text class="divider-text">请选择一个图标代表今天的情绪</text>
+              </view>
             </view>
 
             <view class="input-group">
@@ -89,43 +115,108 @@
           </view>
 
           <view v-else-if="popupState === 'result'" class="result-state">
-            <view class="result-header">
-              <image class="result-avatar" :src="probeImageUrl || currentPhoto" mode="aspectFill"></image>
-              <view class="ai-status">
-                <view class="status-title"><text class="b-text">识别结果</text></view>
-                <view class="match-text">人脸匹配：成功 ✅</view>
+            <!-- 今日已有识别记录：GET 分页 + 当天时间过滤，多条左右滑查看 -->
+            <template v-if="resultFromHistory">
+              <view
+                class="result-rec-swiper-wrap"
+                :class="{ 'result-rec-swiper-wrap--with-nav': todayEmotionRecords.length > 1 }"
+              >
+                <swiper
+                  class="result-rec-swiper"
+                  :current="historySwipeIndex"
+                  :circular="false"
+                  @change="onHistorySwiperChange"
+                >
+                  <swiper-item v-for="(rec, idx) in todayEmotionRecords" :key="historyItemKey(rec, idx)">
+                    <view class="result-slide">
+                      <view class="result-header">
+                        <image
+                          class="result-avatar"
+                          :src="historyRecordImageUrl(rec)"
+                          mode="aspectFill"
+                        />
+                        <view class="ai-status">
+                          <view class="status-title"><text class="b-text">识别结果</text></view>
+                          <view class="match-text sub" v-if="formatHistoryJudgeTime(rec)">{{ formatHistoryJudgeTime(rec) }}</view>
+                        </view>
+                      </view>
+                      <view class="ai-pill">
+                        <text class="p-label">AI识别：</text>
+                        <text class="p-emoji">{{ getEmotionIcon(pickListRecordEmotionType(rec)) }}</text>
+                        <text class="p-val-blue">{{ getEmotionZh(pickListRecordEmotionType(rec)) }}</text>
+                        <text class="p-label ml20">得分：</text>
+                        <text class="p-val-cyan">{{ displayHistoryScore(rec) }}/100</text>
+                      </view>
+                    </view>
+                  </swiper-item>
+                </swiper>
+                <view
+                  v-if="todayEmotionRecords.length > 1"
+                  class="result-nav-arrow result-nav-arrow--left"
+                  :class="{ 'result-nav-arrow--disabled': historySwipeIndex <= 0 }"
+                  @tap.stop="goHistoryRecordByDelta(-1)"
+                >
+                  <text class="result-nav-arrow-text">‹</text>
+                </view>
+                <view
+                  v-if="todayEmotionRecords.length > 1"
+                  class="result-nav-arrow result-nav-arrow--right"
+                  :class="{ 'result-nav-arrow--disabled': historySwipeIndex >= todayEmotionRecords.length - 1 }"
+                  @tap.stop="goHistoryRecordByDelta(1)"
+                >
+                  <text class="result-nav-arrow-text">›</text>
+                </view>
               </view>
-            </view>
-
-            <view class="ai-pill">
-              <text class="p-label">AI识别：</text>
-              <text class="p-emoji">{{ getEmotionIcon(aiEmotionType) }}</text>
-              <text class="p-val-blue">{{ aiEmotionZhText }}</text>
-              <text class="p-label ml20">得分：</text>
-              <text class="p-val-cyan">{{ aiEmotionIntensity }}/100</text>
-            </view>
-
-            <view class="self-card-mini">
-              <view class="card-row">
-                <text class="c-label">自选</text>
-                <text class="c-emoji">{{ getEmotionIcon(selectedMood) }}</text>
-                <text class="c-tag-green">{{ getEmotionZh(selectedMood) }}</text>
-                <text class="c-label ml20">评分</text>
-                <text class="c-tag-green">{{ selfScore }}</text>
+              <view v-if="todayEmotionRecords.length > 1" class="result-dots">
+                <view
+                  v-for="(_, di) in todayEmotionRecords"
+                  :key="'dot-' + di"
+                  class="dot"
+                  :class="{ active: di === historySwipeIndex }"
+                />
               </view>
-              <view class="card-diary"><text class="d-icon">📖</text> {{ emotionDesc || '今天没有留下日记' }}</view>
-            </view>
+            </template>
 
-            <view class="ai-suggest-area" v-if="singleSuggestList && singleSuggestList.length > 0">
+            <!-- 本次刚上传的识别会话 -->
+            <template v-else>
+              <view class="result-header">
+                <image class="result-avatar" :src="probeImageUrl || currentPhoto" mode="aspectFill"></image>
+                <view class="ai-status">
+                  <view class="status-title"><text class="b-text">识别结果</text></view>
+                  <view class="match-text" v-if="sessionFaceMatchText">{{ sessionFaceMatchText }}</view>
+                </view>
+              </view>
+
+              <view class="ai-pill">
+                <text class="p-label">AI识别：</text>
+                <text class="p-emoji">{{ getEmotionIcon(aiEmotionType) }}</text>
+                <text class="p-val-blue">{{ aiEmotionZhText }}</text>
+                <text class="p-label ml20">得分：</text>
+                <text class="p-val-cyan">{{ sessionAiScoreLine }}</text>
+              </view>
+
+              <view class="self-card-mini">
+                <view class="card-row">
+                  <text class="c-label">自选</text>
+                  <text class="c-emoji">{{ getEmotionIcon(selectedMood) }}</text>
+                  <text class="c-tag-green">{{ getEmotionZh(selectedMood) }}</text>
+                  <text class="c-label ml20">评分</text>
+                  <text class="c-tag-green">{{ selfScore }}</text>
+                </view>
+                <view class="card-diary"><text class="d-icon">📖</text> {{ emotionDesc || '今天没有留下日记' }}</view>
+              </view>
+            </template>
+
+            <view class="ai-suggest-area">
               <text class="ai-tag">AI即时建议</text>
-              <view class="suggest-list">
-                <view class="suggest-item" v-for="(s, i) in singleSuggestList" :key="i">· {{ s }}</view>
+              <view v-if="singleSuggestLoading" class="suggest-loading-row">
+                <view class="suggest-spinner" />
+                <text class="suggest-loading-text">正在生成情绪建议…</text>
               </view>
-            </view>
-
-            <view class="ai-summary-box" v-if="globalSummary">
-              <text class="sum-tag">近期总结：</text>
-              <text class="sum-text">{{ globalSummary }}</text>
+              <scroll-view v-else-if="singleSuggestText.trim()" scroll-y class="suggest-scroll" :show-scrollbar="true">
+                <view class="suggest-prose">{{ singleSuggestText }}</view>
+              </scroll-view>
+              <text v-else class="suggest-muted">暂无建议文案（可稍后从「识别结果」再次查看）</text>
             </view>
 
             <button class="finish-btn" @click="closePopup">完 成</button>
@@ -139,16 +230,38 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { verifyAndJudge, createEmotionSelfAssessmentRecord, extractAiJudgeId, extractFaceVerifyRecordIdFromEmotionFlow, shouldSubmitSelfAssessment, fetchMyEmotionRecordPage } from '@/api/emotion.js';
-import { post, getUserInfo } from '@/utils/api.js';
+import AppNavBar from '@/components/AppNavBar.vue';
+import {
+  verifyAndJudge,
+  createEmotionSelfAssessmentRecord,
+  extractAiJudgeId,
+  extractFaceVerifyRecordIdFromEmotionFlow,
+  shouldSubmitSelfAssessment,
+  fetchMyEmotionRecordPage,
+  resolveEmotionRecordImageUrl,
+  fetchEmotionSingleSuggest,
+  getEmotionSingleSuggest,
+  pickAiEmotionFromVerifyJudgeData,
+} from '@/api/emotion.js';
+import { getUserInfo } from '@/utils/api.js';
 
 const now = new Date();
 const currentYear = now.getFullYear();
 const currentDate = `${now.getMonth() + 1}月${now.getDate()}日`;
+const todayFullDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
 const calendarCells = ref([]);
-const singleSuggestList = ref([]);
-const globalSummary = ref('');
+/** 月历行数（含首尾空白格），高度按行 auto，不撑满一屏 */
+const calendarRowCount = computed(() => {
+  const n = calendarCells.value.length;
+  if (!n) return 6;
+  return Math.ceil(n / 7);
+});
+/** 每行随内容增高，整卡高度随本月占几周变化 */
+const calendarGridStyle = computed(() => ({
+  gridTemplateRows: `repeat(${calendarRowCount.value}, minmax(108rpx, auto))`,
+}));
+const singleSuggestText = ref('');
 
 const initCalendar = async () => {
   const year = now.getFullYear();
@@ -219,6 +332,13 @@ const emotionDesc = ref('');
 const uploadResult = ref(null);
 const probeImageUrl = ref('');
 const submitting = ref(false);
+/** 识别结果弹窗：true=拉取今日历史记录；false=本次上传会话 */
+const resultFromHistory = ref(false);
+const todayEmotionRecords = ref([]);
+const historySwipeIndex = ref(0);
+const loadingTodayResults = ref(false);
+/** 单次情绪建议：生成 / 拉库进行中 */
+const singleSuggestLoading = ref(false);
 
 const moodOptions = [
   { label: '焦虑', value: 'anxious', emoji: '🥺' },
@@ -245,6 +365,9 @@ const getOrbStyle = (index, total) => {
 
 const selectMood = (val) => selectedMood.value = val;
 
+/** 与行动页「新增行动」弹层一致：遮罩拦截 touchmove，避免穿透滚动 */
+const blockModalScrollBehind = () => {};
+
 const handleCapture = () => {
   uni.chooseMedia({
     count: 1, 
@@ -261,8 +384,11 @@ const openPopup = (state) => {
     selfScore.value = 100;
     emotionDesc.value = '';
     uploadResult.value = null;
-    singleSuggestList.value = [];
-    globalSummary.value = '';
+    singleSuggestText.value = '';
+    singleSuggestLoading.value = false;
+    resultFromHistory.value = false;
+    todayEmotionRecords.value = [];
+    historySwipeIndex.value = 0;
   }
   popupState.value = state;
   isPopupVisible.value = true;
@@ -273,39 +399,172 @@ const closePopup = () => {
   if (popupState.value === 'result') initCalendar();
 };
 
-const showLatestResult = () => {
-  if (uploadResult.value) {
-    openPopup('result');
-  } else {
-    uni.showToast({ title: '今日暂无识别记录', icon: 'none' });
+/** 与 Swagger 一致：当天识别时间起止（query），不传 userId，由 Token 定用户 */
+const getTodayQueryRange = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return {
+    startTime: `${y}-${m}-${day} 00:00:00`,
+    endTime: `${y}-${m}-${day} 23:59:59`,
+  };
+};
+
+const historyItemKey = (rec, idx) => {
+  const parts = [rec?.recordId, rec?.faceRecordId, rec?.id, rec?.judgeTime, idx].filter((x) => x != null && x !== '');
+  return parts.length ? String(parts[0]) + '-' + idx : 'h-' + idx;
+};
+
+const historyRecordImageUrl = (rec) => resolveEmotionRecordImageUrl(rec);
+
+const formatHistoryJudgeTime = (rec) => {
+  const raw = rec?.judgeTime || rec?.createTime;
+  if (raw == null || String(raw).trim() === '') return '';
+  const s = String(raw).replace('T', ' ').trim();
+  const short = s.length > 19 ? s.slice(0, 19) : s;
+  return `识别时间：${short}`;
+};
+
+/** 与列表页、日历一致：情绪类型多字段兼容 */
+const pickListRecordEmotionType = (rec) => {
+  if (!rec || typeof rec !== 'object') return '';
+  const raw =
+    rec.aiEvaluateResult?.emotionType ?? rec.aiEmotionType ?? rec.emotionType ?? '';
+  return String(raw || '')
+    .trim()
+    .toLowerCase();
+};
+
+const displayHistoryScore = (rec) => {
+  let score = Number(
+    rec?.aiEmotionScore ?? rec?.emotionScore ?? rec?.aiEvaluateResult?.score ?? rec?.aiEvaluateResult?.emotionIntensity ?? 0
+  );
+  if (Number.isNaN(score)) score = 0;
+  if (score > 0 && score <= 10) score = score * 10;
+  return score;
+};
+
+const onHistorySwiperChange = async (e) => {
+  const i = Number(e.detail?.current ?? 0);
+  historySwipeIndex.value = i;
+  const rec = todayEmotionRecords.value[i];
+  if (!rec) return;
+  await loadCachedSingleSuggest(extractJudgeIdForSingleSuggest(rec));
+};
+
+/** 点击左右箭头切换今日历史识别条（与 swiper 滑动一致，并刷新下方建议） */
+const goHistoryRecordByDelta = async (delta) => {
+  const list = todayEmotionRecords.value;
+  if (!list.length || list.length <= 1) return;
+  const next = historySwipeIndex.value + delta;
+  if (next < 0 || next > list.length - 1) return;
+  historySwipeIndex.value = next;
+  const rec = list[next];
+  if (rec) await loadCachedSingleSuggest(extractJudgeIdForSingleSuggest(rec));
+};
+
+const showLatestResult = async () => {
+  if (loadingTodayResults.value) return;
+  loadingTodayResults.value = true;
+  try {
+    const { startTime, endTime } = getTodayQueryRange();
+    const res = await fetchMyEmotionRecordPage({
+      current: 1,
+      size: 50,
+      startTime,
+      endTime,
+    });
+    if (res.code !== 0 && res.code !== 200) {
+      uni.showToast({ title: res.msg || '获取失败', icon: 'none' });
+      return;
+    }
+    const page = res.data || {};
+    const list = Array.isArray(page.records) ? page.records : [];
+    if (!list.length) {
+      uni.showToast({ title: '今日暂无识别记录', icon: 'none' });
+      return;
+    }
+    const sorted = [...list].sort((a, b) => {
+      const ta = new Date(a.judgeTime || a.createTime || 0).getTime();
+      const tb = new Date(b.judgeTime || b.createTime || 0).getTime();
+      return tb - ta;
+    });
+    todayEmotionRecords.value = sorted;
+    historySwipeIndex.value = 0;
+    resultFromHistory.value = true;
+    singleSuggestText.value = '';
+    singleSuggestLoading.value = true;
+    popupState.value = 'result';
+    isPopupVisible.value = true;
+    const first = sorted[0];
+    await loadCachedSingleSuggest(extractJudgeIdForSingleSuggest(first));
+  } catch (err) {
+    console.error('今日识别记录', err);
+    uni.showToast({ title: '网络异常', icon: 'none' });
+  } finally {
+    loadingTodayResults.value = false;
+  }
+};
+
+/** 列表记录 / 今日接口行 → single/suggest 的 judgeId（识别记录主键） */
+const extractJudgeIdForSingleSuggest = (rec) => {
+  if (!rec || typeof rec !== 'object') return undefined;
+  const candidates = [
+    rec.emotionJudgeId,
+    rec.aiJudgeId,
+    rec.emotionAiJudgeId,
+    rec.judgeId,
+    rec.recordId,
+    rec.id,
+  ];
+  for (const v of candidates) {
+    if (v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0) {
+      return Number(v);
+    }
+  }
+  return undefined;
+};
+
+/** 解析 EmotionSingleSuggestVO → 正文 */
+const applySingleSuggestResponse = (res) => {
+  if (res.code === 200 || res.code === 0) {
+    const t = res.data?.suggestionText ?? res.data?.suggestion_text ?? '';
+    singleSuggestText.value = String(t || '').trim();
+    return true;
+  }
+  singleSuggestText.value = '';
+  if (res.msg) {
+    uni.showToast({ title: res.msg, icon: 'none' });
+  }
+  return false;
+};
+
+/** 查看历史识别结果：GET 读库，不调大模型 */
+const loadCachedSingleSuggest = async (judgeId) => {
+  singleSuggestText.value = '';
+  singleSuggestLoading.value = true;
+  try {
+    const res = await getEmotionSingleSuggest(judgeId);
+    applySingleSuggestResponse(res);
+  } catch (e) {
+    console.error('读取单次综合建议', e);
+  } finally {
+    singleSuggestLoading.value = false;
+  }
+};
+
+/** 本次识别刚完成：POST 生成（可能较慢；由调用方控制 loading） */
+const generateSingleSuggestAfterJudge = async (judgeId) => {
+  try {
+    const res = await fetchEmotionSingleSuggest(judgeId);
+    applySingleSuggestResponse(res);
+  } catch (e) {
+    console.error('生成单次综合建议', e);
   }
 };
 
 const canSubmit = computed(() => currentPhoto.value && selectedMood.value && !submitting.value);
-
-const fetchSingleSuggest = async (type, score) => {
-  try {
-    const res = await post('/student/emotion/single/suggest', {
-      emotionType: getEmotionZh(type),
-      emotionScore: score,
-      userId: String(getUserInfo()?.userId || '12')
-    });
-    if (res.code === 200) {
-      singleSuggestList.value = res.data?.suggestList || [];
-    }
-  } catch (e) { console.error('单次建议获取失败', e); }
-};
-
-const fetchGlobalSuggest = async () => {
-  try {
-    const res = await post('/student/emotion/suggestion', {
-      userId: String(getUserInfo()?.userId || '12')
-    });
-    if (res.code === 200) {
-      globalSummary.value = res.data?.emotionSummary || '';
-    }
-  } catch (e) { console.error('整体建议获取失败', e); }
-};
 
 // ================= 提交识别 =================
 const normalizeR = (res) => {
@@ -318,7 +577,7 @@ const handleSubmit = async () => {
   if (!canSubmit.value) return;
 
   submitting.value = true;
-  uni.showLoading({ title: 'AI分析中...' });
+  uni.showLoading({ title: '人脸与情绪识别中…' });
 
   try {
     const raw = await verifyAndJudge(currentPhoto.value, {
@@ -328,34 +587,49 @@ const handleSubmit = async () => {
     });
     
     const r = normalizeR(raw);
+    if (!r.ok) {
+      uni.hideLoading();
+      uni.showToast({ title: r.msg || '识别失败，请重试', icon: 'none' });
+      return;
+    }
+
     const data = r.data || {};
+    resultFromHistory.value = false;
+    todayEmotionRecords.value = [];
+    historySwipeIndex.value = 0;
     uploadResult.value = data;
     probeImageUrl.value = data?.faceVerify?.probeImageUrl || data?.emotionJudge?.evaluateImageUrl || currentPhoto.value;
 
-    if (shouldSubmitSelfAssessment(data, r.ok)) {
-      try {
-        const aiJudgeId = extractAiJudgeId(data);
-        const faceVerifyRecordId = extractFaceVerifyRecordIdFromEmotionFlow(data);
-        await createEmotionSelfAssessmentRecord({
-          ...(aiJudgeId ? { aiJudgeId } : {}),
-          ...(faceVerifyRecordId ? { faceVerifyRecordId, recognizeRecordId: faceVerifyRecordId } : {}),
-          userId: getUserInfo()?.userId,
-          selfEvaluateTime: new Date().toISOString().slice(0, 19).replace('T', ' '),
-          selfEvaluateEmotionType: selectedMood.value,
-          emotionIntensity: Number(selfScore.value),
-          emotionDescription: emotionDesc.value.trim()
-        });
-      } catch (e) {
-        console.warn('自评上传异常', e);
-      }
-    }
-
-    // 调用建议接口
-    await fetchSingleSuggest(aiEmotionType.value, aiEmotionIntensity.value);
-    await fetchGlobalSuggest();
-
     uni.hideLoading();
     popupState.value = 'result';
+    singleSuggestText.value = '';
+    singleSuggestLoading.value = true;
+
+    const judgeId = extractAiJudgeId(data);
+    void (async () => {
+      try {
+        if (shouldSubmitSelfAssessment(data, r.ok)) {
+          try {
+            const aiJudgeId = extractAiJudgeId(data);
+            const faceVerifyRecordId = extractFaceVerifyRecordIdFromEmotionFlow(data);
+            await createEmotionSelfAssessmentRecord({
+              ...(aiJudgeId ? { aiJudgeId } : {}),
+              ...(faceVerifyRecordId ? { faceVerifyRecordId, recognizeRecordId: faceVerifyRecordId } : {}),
+              userId: getUserInfo()?.userId,
+              selfEvaluateTime: new Date().toISOString().slice(0, 19).replace('T', ' '),
+              selfEvaluateEmotionType: selectedMood.value,
+              emotionIntensity: Number(selfScore.value),
+              emotionDescription: emotionDesc.value.trim()
+            });
+          } catch (e) {
+            console.warn('自评上传异常', e);
+          }
+        }
+        await generateSingleSuggestAfterJudge(judgeId);
+      } finally {
+        singleSuggestLoading.value = false;
+      }
+    })();
     
   } catch (e) {
     uni.hideLoading();
@@ -365,76 +639,372 @@ const handleSubmit = async () => {
   }
 };
 
-const aiEmotionType = computed(() => uploadResult.value?.emotionJudge?.emotionType || 'calm');
-const aiEmotionIntensity = computed(() => {
-  let score = uploadResult.value?.emotionJudge?.emotionIntensity || 80;
-  return score <= 10 && score > 0 ? score * 10 : score;
+const pickedSessionAi = computed(() => pickAiEmotionFromVerifyJudgeData(uploadResult.value));
+const aiEmotionType = computed(() => pickedSessionAi.value.type);
+const aiEmotionZhText = computed(() => {
+  const t = aiEmotionType.value;
+  return t ? getEmotionZh(t) : '—';
 });
-const aiEmotionZhText = computed(() => getEmotionZh(aiEmotionType.value));
+/** 得分行：无返回时不写死 80 */
+const sessionAiScoreLine = computed(() => {
+  const raw = pickedSessionAi.value.intensity;
+  if (raw == null || raw === '') return '—';
+  let n = Number(raw);
+  if (Number.isNaN(n)) return '—';
+  if (n > 0 && n <= 10) n = n * 10;
+  return `${Math.round(n)}/100`;
+});
+
+/** 本次上传返回里若有 faceVerify / emotionJudge 状态则展示，不写死成功 */
+const sessionFaceMatchText = computed(() => {
+  const d = uploadResult.value;
+  if (!d || typeof d !== 'object') return '';
+  const fv = d.faceVerify ?? d._merged?.faceVerify;
+  if (fv && typeof fv.passed === 'boolean') {
+    return fv.passed ? '人脸匹配：通过' : '人脸匹配：未通过';
+  }
+  const ej = d.emotionJudge ?? d._merged?.emotionJudge;
+  if (ej == null || typeof ej !== 'object') return '';
+  if (ej.success === true || ej.success === 'true') return '情绪识别：已完成';
+  if (ej.success === false || ej.success === 'false') return '情绪识别：未完成';
+  return '';
+});
 
 const getEmotionZh = (v) => {
-  const opt = moodOptions.find(m => m.value === String(v).toLowerCase());
-  return opt ? opt.label : '平静';
+  const s = String(v == null ? '' : v)
+    .trim()
+    .toLowerCase();
+  if (!s) return '—';
+  const extra = {
+    neutral: '平静',
+    disgust: '厌恶',
+    fear: '恐惧',
+    happy: '开心',
+    surprise: '惊喜',
+    sad: '难过',
+    angry: '愤怒',
+    calm: '平静',
+  };
+  if (extra[s]) return extra[s];
+  const opt = moodOptions.find((m) => m.value === s);
+  return opt ? opt.label : String(v);
 };
 const getEmotionIcon = (type) => {
-  const opt = moodOptions.find(m => m.value === String(type).toLowerCase());
+  const s = String(type == null ? '' : type)
+    .trim()
+    .toLowerCase();
+  if (!s) return '❔';
+  if (s === 'neutral') return '😌';
+  const opt = moodOptions.find((m) => m.value === s);
   return opt ? opt.emoji : '😌';
+};
+
+/** 无情绪记录时的云朵：过去偏灰，未来偏淡彩，今天居中区分 */
+const cloudEmojiClass = (cell) => {
+  if (cell.empty || cell.mood) return '';
+  if (cell.fullDate < todayFullDate) return 'cloud-emoji--past';
+  if (cell.fullDate > todayFullDate) return 'cloud-emoji--future';
+  return 'cloud-emoji--today';
 };
 </script>
 
 <style scoped>
-.capture-home { min-height: 100vh; background: #E6FAFA; position: relative; }
-.main-view { padding: 80rpx 40rpx 140rpx; transition: filter 0.3s; }
-.blur-bg { filter: blur(8px); }
-
-.header-section { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20rpx; }
-/* 关键修复：恢复纵向布局 */
+.capture-home {
+  min-height: 100vh;
+  background: #E6FAFA;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.main-view {
+	flex: 1;
+	min-height: 0;
+	box-sizing: border-box;
+	padding: 36rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+	display: flex;
+	flex-direction: column;
+	transition: filter 0.3s;
+}
+.header-section { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12rpx; flex-shrink: 0; position: relative; z-index: 2; }
 .header-left { display: flex; flex-direction: column; }
-.header-right { display: flex; flex-direction: column; align-items: flex-end; }
+.header-right { display: flex; flex-direction: column; align-items: flex-end; padding-top: 2rpx; }
 
-.year-text { font-size: 32rpx; color: #666; margin-bottom: 4rpx; }
-.date-text { font-size: 56rpx; font-weight: bold; color: #111; }
-.hi-text { font-size: 40rpx; color: #333; margin-bottom: 4rpx; }
-.greeting-text { font-size: 26rpx; color: #555; }
+.year-text { font-size: 28rpx; color: #5a6d6a; margin-bottom: 2rpx; font-weight: 600; }
+.date-text { font-size: 58rpx; font-weight: bold; color: #0f3d36; line-height: 1.06; letter-spacing: 1rpx; }
+.hi-text { font-size: 36rpx; color: #333; margin-bottom: 2rpx; }
+.greeting-text { font-size: 24rpx; color: #555; }
 
-.divider { width: 100%; height: 2rpx; background: rgba(0,0,0,0.05); margin-bottom: 40rpx; }
+.divider { width: 100%; height: 2rpx; background: rgba(0, 0, 0, 0.06); margin-bottom: 12rpx; margin-top: 0; flex-shrink: 0; }
 
-/* 日历区域 */
-.calendar-card { margin-bottom: 40rpx; }
-.week-header { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 20rpx; }
-.week-text { text-align: center; font-size: 28rpx; color: #333; font-weight: bold; }
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 30rpx; column-gap: 10rpx; }
-.cal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.cal-date { font-size: 26rpx; color: #999; margin-bottom: 8rpx; font-weight: bold; }
+/* 日历区域：高度随本月行数；与顶部分开，避免压住「今天」 */
+.calendar-card {
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: column;
+	margin-top: 0;
+	margin-bottom: 0;
+	position: relative;
+	z-index: 1;
+	background: #f5fbf8;
+	border-radius: 22rpx;
+	padding: 14rpx 14rpx 16rpx;
+	border: 2rpx solid rgba(167, 228, 213, 0.45);
+	box-shadow: 0 10rpx 28rpx rgba(18, 90, 78, 0.06), inset 0 1rpx 0 rgba(255, 255, 255, 0.65);
+}
+.week-header {
+	flex-shrink: 0;
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	margin-bottom: 10rpx;
+	padding-bottom: 10rpx;
+	border-bottom: 1rpx solid rgba(13, 92, 77, 0.08);
+}
+.week-text { text-align: center; font-size: 30rpx; color: #2d4a44; font-weight: 700; }
+.calendar-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	column-gap: 8rpx;
+	row-gap: 10rpx;
+	align-items: stretch;
+	justify-items: center;
+}
+.cal-cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: 0;
+	padding: 4rpx 0;
+	box-sizing: border-box;
+}
+.cal-cell--today { padding-top: 0; }
+.cal-date { font-size: 30rpx; color: #889896; margin-bottom: 8rpx; font-weight: 600; line-height: 1.1; }
+.cal-date--today {
+	color: #0a5c4f;
+	font-size: 38rpx;
+	font-weight: 800;
+	transform: translateY(-12rpx);
+	margin-bottom: 0;
+	line-height: 1.05;
+}
+.cal-cell--today .cal-icon {
+	margin-top: -8rpx;
+	box-shadow: 0 0 0 4rpx rgba(66, 211, 146, 0.45), 0 6rpx 16rpx rgba(54, 200, 138, 0.18);
+}
 
-.cal-icon { width: 70rpx; height: 70rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.3s; }
-.has-mood { background-color: #FFF; box-shadow: 0 4rpx 10rpx rgba(0,0,0,0.08); }
-.mood-happy, .mood-surprise { border: 4rpx solid #A9E9C2; background: #EFFFF5; }
-.mood-sad, .mood-tired { border: 4rpx solid #D8D2FA; background: #F8F5FF; }
-.mood-anxious { border: 4rpx solid #FAD17A; background: #FFFBF0; }
-.mood-calm, .mood-healed { border: 4rpx solid #BCEBEB; background: #F0FDFA; }
-.mood-angry { border: 4rpx solid #FFA3A3; background: #FFF0F0; }
+.cal-icon { width: 76rpx; height: 76rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.3s; flex-shrink: 0; }
+.has-mood { background-color: #fff; box-shadow: 0 3rpx 8rpx rgba(0, 0, 0, 0.06); }
+.mood-happy, .mood-surprise { border: 4rpx solid #a9e9c2; background: #effff5; }
+.mood-sad, .mood-tired { border: 4rpx solid #d8d2fa; background: #f8f5ff; }
+.mood-anxious { border: 4rpx solid #fad17a; background: #fffbf0; }
+.mood-calm, .mood-healed { border: 4rpx solid #bcebeb; background: #f0fdfa; }
+.mood-angry { border: 4rpx solid #ffa3a3; background: #fff0f0; }
 
-.mood-emoji { font-size: 48rpx; }
-.cloud-emoji { font-size: 50rpx; opacity: 0.3; filter: grayscale(100%); }
+.mood-emoji { font-size: 52rpx; }
+.cloud-emoji {
+	font-size: 54rpx;
+	line-height: 1;
+	display: inline-block;
+}
+.cloud-emoji--past {
+	opacity: 0.35;
+	filter: grayscale(100%) brightness(0.72) contrast(1.05);
+}
+.cloud-emoji--future {
+	opacity: 0.92;
+	filter: grayscale(0%) saturate(1.45) brightness(1.08);
+}
+.cloud-emoji--today {
+	opacity: 0.5;
+	filter: grayscale(42%) brightness(1.02);
+}
 
-/* 底部按钮 */
-.bottom-action-bar { display: flex; justify-content: center; align-items: center; gap: 20rpx; margin-top: 50rpx; }
-.action-btn { height: 100rpx; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; font-weight: bold; border: none; padding: 0 20rpx; white-space: nowrap; box-shadow: 0 10rpx 20rpx rgba(0,0,0,0.06); }
-.action-btn::after { border: none; }
-.btn-left { flex: 0.45; background: #DAF4C8; color: #333; }
-.btn-right { flex: 0.55; background: #A7E4D5; color: #333; }
-.btn-icon { margin-right: 8rpx; font-size: 34rpx; }
-.btn-text { font-size: 30rpx; }
+/* 底部按钮：更大可点区，文案放大以填满视觉，减少 button 默认内边距 */
+.bottom-action-bar {
+	display: flex;
+	justify-content: center;
+	align-items: stretch;
+	gap: 16rpx;
+	margin-top: 20rpx;
+	flex-shrink: 0;
+	padding-top: 0;
+	padding-bottom: 8rpx;
+	box-sizing: border-box;
+}
+.action-btn {
+	height: 96rpx;
+	min-height: 96rpx;
+	border-radius: 48rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: bold;
+	padding: 0 !important;
+	margin: 0;
+	line-height: 1.2;
+	white-space: nowrap;
+	box-shadow: 0 8rpx 18rpx rgba(0, 0, 0, 0.07);
+	border-width: 2rpx;
+	border-style: solid;
+	border-color: rgba(22, 101, 90, 0.22);
+	box-sizing: border-box;
+	overflow: hidden;
+}
+.action-btn::after {
+	border: none;
+}
+.btn-left {
+	flex: 1;
+	min-width: 0;
+	width: 0;
+	background: #daf4c8;
+	color: #2d4a44;
+	border-color: rgba(46, 125, 50, 0.38);
+}
+.btn-right {
+	flex: 1.15;
+	min-width: 0;
+	width: 0;
+	background: #a7e4d5;
+	color: #1a3d36;
+	border-color: rgba(18, 90, 78, 0.32);
+}
+.btn-line {
+	display: block;
+	width: 100%;
+	text-align: center;
+	font-size: 30rpx;
+	font-weight: bold;
+	line-height: 1.25;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding: 0 4rpx;
+	box-sizing: border-box;
+}
+.btn-left .btn-line {
+	font-size: 31rpx;
+	letter-spacing: 0.5rpx;
+}
+.btn-right .btn-line {
+	font-size: 28rpx;
+	letter-spacing: 0;
+}
 
 
-.popup-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, 0.5); backdrop-filter: blur(4px); z-index: 999; display: flex; align-items: center; justify-content: center; }
-.popup-container { width: 90%; height: 82vh; background: linear-gradient(180deg, #E5F9EF 0%, #F4FDF9 100%); border-radius: 60rpx; position: relative; box-shadow: 0 20rpx 60rpx rgba(0,0,0,0.1); border: 2rpx solid #FFF; }
-.close-btn { position: absolute; top: 30rpx; right: 40rpx; width: 60rpx; height: 60rpx; background: rgba(255,255,255,0.8); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32rpx; color: #666; z-index: 10; }
+/* 与行动页「新增行动」一致：底部抽屉 + 全宽白底 + 顶圆角 */
+.capture-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 999;
+}
+.capture-modal-sheet {
+  background: #ffffff;
+  width: 100%;
+  border-radius: 32rpx 32rpx 0 0;
+  padding: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  position: relative;
+  max-height: 88vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.capture-modal-sheet--result {
+  max-height: 85vh;
+}
+.capture-modal-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 48rpx 32rpx 36rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.capture-sheet-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 24rpx;
+  color: #333;
+}
+.capture-modal-sheet--result .capture-modal-body {
+  padding-top: 44rpx;
+  padding-bottom: 28rpx;
+}
+.capture-modal-sheet--result .result-rec-swiper {
+  height: 260rpx;
+}
+.capture-modal-sheet--result .result-avatar {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 22rpx;
+  margin-right: 18rpx;
+}
+.capture-modal-sheet--result .result-header {
+  margin-bottom: 14rpx;
+}
+.capture-modal-sheet--result .status-title {
+  font-size: 28rpx;
+}
+.capture-modal-sheet--result .self-card-mini {
+  margin-bottom: 16rpx;
+  padding: 16rpx;
+}
+.capture-modal-sheet--result .ai-suggest-area {
+  margin-bottom: 16rpx;
+  padding: 12rpx;
+}
+.capture-modal-sheet--result .suggest-scroll {
+  height: 180rpx;
+  max-height: 26vh;
+}
+.close-btn {
+  position: absolute;
+  top: 16rpx;
+  right: 24rpx;
+  width: 56rpx;
+  height: 56rpx;
+  background: #f5f5f5;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  color: #636e72;
+  z-index: 10;
+}
 
-.popup-content-fixed { height: 100%; padding: 40rpx; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
+.form-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.form-mood-panel {
+  background: linear-gradient(180deg, #ecf9f4 0%, #dff5ef 100%);
+  border-radius: 24rpx;
+  padding: 12rpx 8rpx 4rpx;
+  margin-bottom: 12rpx;
+  border: 1rpx solid rgba(54, 200, 138, 0.14);
+  box-sizing: border-box;
+}
+.section-divider {
+  padding-bottom: 8rpx;
+}
 
-.circle-selector-wrapper { width: 100%; display: flex; justify-content: center; margin: 40rpx 0; transform: scale(0.9); }
+.circle-selector-wrapper { width: 100%; display: flex; justify-content: center; margin: 20rpx 0 4rpx; transform: scale(0.9); }
 .circle-dashed { width: 480rpx; height: 480rpx; border: 3rpx dashed #9AD8BE; border-radius: 50%; position: relative; }
 .inner-circle-dashed { position: absolute; top: 18%; left: 18%; right: 18%; bottom: 18%; border: 3rpx dashed #B8E4D1; border-radius: 50%; }
 .center-photo { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 150rpx; height: 150rpx; background: #FFF; border-radius: 30rpx; box-shadow: 0 8rpx 20rpx rgba(0,0,0,0.1); overflow: hidden; display: flex; align-items: center; justify-content: center; z-index: 5; border: 4rpx solid #FFF; }
@@ -447,24 +1017,118 @@ const getEmotionIcon = (type) => {
 .orb-emoji { font-size: 54rpx; }
 .active-badge { position: absolute; top: -10rpx; right: -10rpx; font-size: 24rpx; }
 
-.divider-text { text-align: center; font-size: 26rpx; color: #666; width: 100%; display: block; margin-bottom: 20rpx; border-top: 1rpx solid rgba(0,0,0,0.05); padding-top: 20rpx; }
+.divider-text { text-align: center; font-size: 26rpx; color: #555; width: 100%; display: block; margin-bottom: 4rpx; border-top: 1rpx solid rgba(0,0,0,0.06); padding-top: 16rpx; }
 
-.input-group { background: rgba(255,255,255,0.4); border-radius: 30rpx; padding: 20rpx; margin-bottom: 30rpx; }
+.input-group { background: #f4faf7; border-radius: 22rpx; padding: 22rpx; margin-bottom: 16rpx; border: 1rpx solid rgba(54, 200, 138, 0.12); box-sizing: border-box; }
 .row-item { display: flex; align-items: center; margin-bottom: 10rpx; }
 .row-item.col { flex-direction: column; align-items: flex-start; }
 .label { font-size: 28rpx; font-weight: bold; color: #333; margin-right: 15rpx; }
 .mood-slider { flex: 1; }
 .val { font-size: 28rpx; color: #42D392; font-weight: bold; width: 60rpx; text-align: right; }
-.diary-input { width: 100%; height: 100rpx; background: #FFF; border-radius: 16rpx; padding: 15rpx; font-size: 26rpx; margin-top: 10rpx; box-sizing: border-box; }
+.diary-input { width: 100%; height: 100rpx; background: #FFF; border-radius: 16rpx; padding: 15rpx; font-size: 26rpx; margin-top: 10rpx; box-sizing: border-box; border: 1rpx solid rgba(0,0,0,0.06); }
 
-.submit-btn { width: 220rpx; height: 84rpx; line-height: 84rpx; background: linear-gradient(135deg, #53E2A4, #36C88A); color: #FFF; font-size: 32rpx; font-weight: bold; border-radius: 42rpx; box-shadow: 0 10rpx 20rpx rgba(54, 200, 138, 0.2); margin: 0 auto; display: block; }
+.submit-btn {
+  width: 100%;
+  height: auto;
+  line-height: 1.4;
+  background: #52c41a;
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 600;
+  border-radius: 50rpx;
+  padding: 24rpx;
+  margin: 12rpx 0 0;
+  display: block;
+  border: none;
+}
+.submit-btn.disabled {
+  opacity: 0.45;
+}
 
 .result-header { display: flex; align-items: center; margin-bottom: 25rpx; }
+.ai-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4rpx 0;
+  background: linear-gradient(180deg, #f0faf7 0%, #e6f7f1 100%);
+  border-radius: 20rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 16rpx;
+  border: 1rpx solid rgba(54, 200, 138, 0.12);
+  box-sizing: border-box;
+}
 .result-avatar { width: 140rpx; height: 140rpx; border-radius: 30rpx; border: 4rpx solid #FFF; box-shadow: 0 8rpx 20rpx rgba(0,0,0,0.08); margin-right: 25rpx; }
 .status-title { font-size: 32rpx; font-weight: bold; margin-bottom: 8rpx; }
 .match-text { font-size: 26rpx; color: #555; }
+.match-text.sub { font-size: 24rpx; color: #888; line-height: 1.35; }
 
-.ai-pill { background: #D9F2E6; border-radius: 40rpx; padding: 15rpx 25rpx; display: flex; align-items: center; margin-bottom: 25rpx; }
+.result-rec-swiper-wrap {
+  position: relative;
+  width: 100%;
+}
+.result-rec-swiper {
+  width: 100%;
+  height: 340rpx;
+  box-sizing: border-box;
+}
+.result-nav-arrow {
+  position: absolute;
+  top: 50%;
+  margin-top: -40rpx;
+  z-index: 6;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  border: 2rpx solid rgba(54, 200, 138, 0.35);
+  box-shadow: 0 6rpx 20rpx rgba(18, 90, 78, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.result-nav-arrow--left { left: 0; }
+.result-nav-arrow--right { right: 0; }
+.result-nav-arrow--disabled {
+  opacity: 0.32;
+  pointer-events: none;
+}
+.result-nav-arrow-text {
+  font-size: 52rpx;
+  font-weight: 700;
+  color: #2a9d6a;
+  line-height: 1;
+  height: 52rpx;
+  margin-top: -6rpx;
+}
+.result-slide {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 8rpx;
+}
+.result-rec-swiper-wrap--with-nav .result-slide {
+  padding-left: 72rpx;
+  padding-right: 72rpx;
+}
+.result-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12rpx;
+  margin: 12rpx 0 4rpx;
+}
+.result-dots .dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #cfd8d6;
+  transition: all 0.2s ease;
+}
+.result-dots .dot.active {
+  width: 22rpx;
+  border-radius: 8rpx;
+  background: #36c88a;
+}
 .p-label { font-size: 24rpx; color: #555; }
 .p-emoji { font-size: 36rpx; margin: 0 10rpx; }
 .p-val-blue { color: #156B8C; font-weight: bold; font-size: 26rpx; }
@@ -478,12 +1142,63 @@ const getEmotionIcon = (type) => {
 .card-diary { font-size: 26rpx; color: #444; margin-top: 12rpx; line-height: 1.4; border-top: 1rpx solid #F5F5F5; padding-top: 12rpx; }
 
 .ai-suggest-area { margin-bottom: 25rpx; background: #F8F5FF; padding: 15rpx; border-radius: 20rpx; }
+.suggest-loading-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 8rpx;
+}
+.suggest-spinner {
+  width: 36rpx;
+  height: 36rpx;
+  border: 4rpx solid rgba(15, 118, 110, 0.2);
+  border-top-color: #0f766e;
+  border-radius: 50%;
+  animation: suggest-spin 0.75s linear infinite;
+}
+.suggest-loading-text {
+  font-size: 26rpx;
+  color: #555;
+}
+.suggest-muted {
+  display: block;
+  font-size: 24rpx;
+  color: #9e9e9e;
+  padding: 12rpx 8rpx 4rpx;
+}
+@keyframes suggest-spin {
+  to { transform: rotate(360deg); }
+}
 .ai-tag { background: #D8D2FA; color: #5B48B2; font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 10rpx; font-weight: bold; display: inline-block; margin-bottom: 10rpx; }
-.suggest-item { font-size: 24rpx; color: #444; margin-bottom: 6rpx; }
+.suggest-scroll {
+  height: 280rpx;
+  max-height: 36vh;
+  width: 100%;
+}
+.suggest-prose {
+  font-size: 26rpx;
+  color: #444;
+  line-height: 1.55;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding-bottom: 8rpx;
+}
 
-.ai-summary-box { line-height: 1.4; }
-.sum-tag { font-size: 24rpx; color: #5B48B2; font-weight: bold; }
-.sum-text { font-size: 24rpx; color: #333; }
-
-.finish-btn { width: 180rpx; height: 76rpx; line-height: 76rpx; background: #FFF; border: 2rpx solid #36C88A; color: #36C88A; font-size: 28rpx; border-radius: 38rpx; margin: 30rpx auto 0; display: block; }
+.finish-btn {
+  width: 100%;
+  height: auto;
+  line-height: 1.4;
+  background: #f5f5f5;
+  color: #636e72;
+  font-size: 30rpx;
+  font-weight: 600;
+  border-radius: 50rpx;
+  padding: 24rpx;
+  margin: 20rpx 0 0;
+  display: block;
+  box-sizing: border-box;
+  border: none;
+}
 </style>

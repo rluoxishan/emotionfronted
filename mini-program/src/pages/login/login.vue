@@ -1,5 +1,6 @@
 <template>
   <view class="login-wrapper">
+    <AppNavBar title="登录" :show-back="false" variant="plain" />
     <view class="header-wave">
       <view class="wave-content">
         <view class="logo-box">
@@ -52,6 +53,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { studentLogin } from '@/api/auth.js';
 import { setToken, setUserInfo, clearToken, clearUserInfo } from '@/utils/api.js';
 

@@ -1,6 +1,6 @@
 <template>
   <view class="edit-page">
-    
+    <AppNavBar title="更换头像" variant="cloud" />
     <view class="avatar-preview-section">
       <view class="avatar-wrapper" @click="handleChooseImage">
         <image 
@@ -33,6 +33,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { uploadAvatar, getUserProfile } from '@/api/auth.js';
 
 // 初始头像

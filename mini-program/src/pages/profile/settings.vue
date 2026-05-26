@@ -1,6 +1,7 @@
 <template>
   <view class="settings-page">
     <view class="page-bg" aria-hidden="true" />
+    <AppNavBar title="账户与安全" variant="cloud" />
     <view class="group">
       <view class="cell" @click="go('/pages/profile/edit-password')">
         <text class="label">修改密码</text>
@@ -21,6 +22,7 @@
 </template>
 
 <script setup>
+import AppNavBar from '@/components/AppNavBar.vue';
 import { clearToken, clearUserInfo } from '@/utils/api.js';
 
 const go = (url) => {

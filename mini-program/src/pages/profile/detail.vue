@@ -1,5 +1,6 @@
 <template>
   <view class="detail-page">
+    <AppNavBar title="资料与账号" variant="cloud" />
     <view class="info-group">
       <view class="list-cell clickable" @click="go('/pages/profile/edit-avatar')">
         <text class="cell-label">头像</text>
@@ -88,6 +89,7 @@
 
 <script setup>
 import { reactive, onMounted } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { getUserProfile } from '@/api/auth.js';
 
 const userInfo = reactive({

@@ -1,6 +1,6 @@
 <template>
   <view class="edit-page">
-    
+    <AppNavBar title="修改邮箱" variant="cloud" />
     <view class="input-group">
       <input
         v-model="email"
@@ -33,6 +33,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import AppNavBar from '@/components/AppNavBar.vue';
 import { updateUserProfile, getUserProfile } from '@/api/auth.js';
 
 // 原始邮箱和当前邮箱
