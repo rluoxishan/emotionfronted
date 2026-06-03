@@ -32,8 +32,8 @@
               :class="{ 'cal-date--today': cell.fullDate === todayFullDate }"
             >{{ cell.date }}</text>
             <view v-if="!cell.empty" class="cal-icon" :class="cell.mood ? 'has-mood mood-' + cell.rawMood : ''">
-              <text v-if="cell.mood" class="mood-emoji">{{ cell.mood }}</text>
-              <text v-else :class="['cloud-emoji', cloudEmojiClass(cell)]">☁️</text>
+              <image v-if="cell.mood" class="mood-emoji" :src="cell.mood" mode="aspectFit" />
+              <image v-else :class="['cloud-emoji', cloudEmojiClass(cell)]" :src="cloudIcon" mode="aspectFit" />
             </view>
           </view>
         </view>
@@ -79,6 +79,9 @@
                       <text class="upload-hint">点击传图</text>
                     </view>
                   </view>
+                  <view v-if="selectedMoodLabel" class="selected-mood-label">
+                    <text>{{ selectedMoodLabel }}</text>
+                  </view>
 
                   <view
                     v-for="(item, index) in moodOptions"
@@ -88,7 +91,7 @@
                     :style="getOrbStyle(index, moodOptions.length)"
                     @click="selectMood(item.value)"
                   >
-                    <text class="orb-emoji">{{ item.emoji }}</text>
+                    <image class="orb-emoji" :src="item.icon" mode="aspectFit" />
                     <view v-if="selectedMood === item.value" class="active-badge">❤️</view>
                   </view>
                 </view>
@@ -142,7 +145,7 @@
                       </view>
                       <view class="ai-pill">
                         <text class="p-label">AI识别：</text>
-                        <text class="p-emoji">{{ getEmotionIcon(pickListRecordEmotionType(rec)) }}</text>
+                        <image class="p-emoji" :src="getEmotionIcon(pickListRecordEmotionType(rec))" mode="aspectFit" />
                         <text class="p-val-blue">{{ getEmotionZh(pickListRecordEmotionType(rec)) }}</text>
                         <text class="p-label ml20">得分：</text>
                         <text class="p-val-cyan">{{ displayHistoryScore(rec) }}/100</text>
@@ -189,7 +192,7 @@
 
               <view class="ai-pill">
                 <text class="p-label">AI识别：</text>
-                <text class="p-emoji">{{ getEmotionIcon(aiEmotionType) }}</text>
+                <image class="p-emoji" :src="getEmotionIcon(aiEmotionType)" mode="aspectFit" />
                 <text class="p-val-blue">{{ aiEmotionZhText }}</text>
                 <text class="p-label ml20">得分：</text>
                 <text class="p-val-cyan">{{ sessionAiScoreLine }}</text>
@@ -198,7 +201,7 @@
               <view class="self-card-mini">
                 <view class="card-row">
                   <text class="c-label">自选</text>
-                  <text class="c-emoji">{{ getEmotionIcon(selectedMood) }}</text>
+                  <image class="c-emoji" :src="getEmotionIcon(selectedMood)" mode="aspectFit" />
                   <text class="c-tag-green">{{ getEmotionZh(selectedMood) }}</text>
                   <text class="c-label ml20">评分</text>
                   <text class="c-tag-green">{{ selfScore }}</text>
@@ -244,6 +247,7 @@ import {
   pickAiEmotionFromVerifyJudgeData,
 } from '@/api/emotion.js';
 import { getUserInfo } from '@/utils/api.js';
+import { MOOD_OPTIONS, CLOUD_ICON, getEmotionIcon, getEmotionZh } from '@/constants/emotions.js';
 
 const now = new Date();
 const currentYear = now.getFullYear();
@@ -340,16 +344,8 @@ const loadingTodayResults = ref(false);
 /** 单次情绪建议：生成 / 拉库进行中 */
 const singleSuggestLoading = ref(false);
 
-const moodOptions = [
-  { label: '焦虑', value: 'anxious', emoji: '🥺' },
-  { label: '开心', value: 'happy', emoji: '🥰' },
-  { label: '惊喜', value: 'surprise', emoji: '🤩' },
-  { label: '平静', value: 'calm', emoji: '😌' },
-  { label: '难过', value: 'sad', emoji: '😢' },
-  { label: '疲惫', value: 'tired', emoji: '😫' },
-  { label: '愤怒', value: 'angry', emoji: '😡' },
-  { label: '混合', value: 'mixed', emoji: '😶' }
-];
+const moodOptions = MOOD_OPTIONS;
+const cloudIcon = CLOUD_ICON;
 
 const getOrbStyle = (index, total) => {
   const angle = (index * (360 / total) - 90) * (Math.PI / 180);
@@ -364,6 +360,11 @@ const getOrbStyle = (index, total) => {
 };
 
 const selectMood = (val) => selectedMood.value = val;
+const selectedMoodLabel = computed(() => {
+  if (!selectedMood.value) return '';
+  const opt = MOOD_OPTIONS.find(m => m.value === selectedMood.value);
+  return opt ? opt.label : '';
+});
 
 /** 与行动页「新增行动」弹层一致：遮罩拦截 touchmove，避免穿透滚动 */
 const blockModalScrollBehind = () => {};
@@ -670,34 +671,6 @@ const sessionFaceMatchText = computed(() => {
   return '';
 });
 
-const getEmotionZh = (v) => {
-  const s = String(v == null ? '' : v)
-    .trim()
-    .toLowerCase();
-  if (!s) return '—';
-  const extra = {
-    neutral: '平静',
-    disgust: '厌恶',
-    fear: '恐惧',
-    happy: '开心',
-    surprise: '惊喜',
-    sad: '难过',
-    angry: '愤怒',
-    calm: '平静',
-  };
-  if (extra[s]) return extra[s];
-  const opt = moodOptions.find((m) => m.value === s);
-  return opt ? opt.label : String(v);
-};
-const getEmotionIcon = (type) => {
-  const s = String(type == null ? '' : type)
-    .trim()
-    .toLowerCase();
-  if (!s) return '❔';
-  if (s === 'neutral') return '😌';
-  const opt = moodOptions.find((m) => m.value === s);
-  return opt ? opt.emoji : '😌';
-};
 
 /** 无情绪记录时的云朵：过去偏灰，未来偏淡彩，今天居中区分 */
 const cloudEmojiClass = (cell) => {
@@ -793,18 +766,20 @@ const cloudEmojiClass = (cell) => {
 }
 
 .cal-icon { width: 76rpx; height: 76rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.3s; flex-shrink: 0; }
-.has-mood { background-color: #fff; box-shadow: 0 3rpx 8rpx rgba(0, 0, 0, 0.06); }
-.mood-happy, .mood-surprise { border: 4rpx solid #a9e9c2; background: #effff5; }
-.mood-sad, .mood-tired { border: 4rpx solid #d8d2fa; background: #f8f5ff; }
-.mood-anxious { border: 4rpx solid #fad17a; background: #fffbf0; }
-.mood-calm, .mood-healed { border: 4rpx solid #bcebeb; background: #f0fdfa; }
-.mood-angry { border: 4rpx solid #ffa3a3; background: #fff0f0; }
+.has-mood { background-color: transparent; box-shadow: 0 3rpx 8rpx rgba(0, 0, 0, 0.06); }
+.mood-happy, .mood-surprise { border: 4rpx solid #a9e9c2; background: transparent; }
+.mood-sad, .mood-tired { border: 4rpx solid #d8d2fa; background: transparent; }
+.mood-anxious { border: 4rpx solid #fad17a; background: transparent; }
+.mood-calm, .mood-healed { border: 4rpx solid #bcebeb; background: transparent; }
+.mood-angry { border: 4rpx solid #ffa3a3; background: transparent; }
+.mood-fear { border: 4rpx solid #ffcc80; background: transparent; }
+.mood-disgust { border: 4rpx solid #d7ccc8; background: transparent; }
+.mood-mixed { border: 4rpx solid #cfd8dc; background: transparent; }
+.mood-neutral { border: 4rpx solid #bcebeb; background: transparent; }
 
-.mood-emoji { font-size: 52rpx; }
+.mood-emoji { width: 72rpx; height: 72rpx; border-radius: 50%; }
 .cloud-emoji {
-	font-size: 54rpx;
-	line-height: 1;
-	display: inline-block;
+	width: 54rpx; height: 54rpx;
 }
 .cloud-emoji--past {
 	opacity: 0.35;
@@ -1011,10 +986,11 @@ const cloudEmojiClass = (cell) => {
 .preview-img { width: 100%; height: 100%; }
 .placeholder-icon { width: 60rpx; height: 60rpx; opacity: 0.5; }
 .upload-hint { font-size: 20rpx; color: #999; margin-top: 8rpx; }
+n.selected-mood-label { position: absolute; top: calc(50% + 84rpx); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; font-size: 22rpx; font-weight: bold; padding: 6rpx 18rpx; border-radius: 20rpx; white-space: nowrap; z-index: 10; }
 
-.mood-orb { position: absolute; width: 84rpx; height: 84rpx; background: #FFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.06); transition: all 0.3s; }
+.mood-orb { position: absolute; width: 84rpx; height: 84rpx; background: transparent; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.06); transition: all 0.3s; }
 .mood-orb.active { transform: translate(-50%, -50%) scale(1.2) !important; border: 4rpx solid #FFD04B; }
-.orb-emoji { font-size: 54rpx; }
+.orb-emoji { width: 84rpx; height: 84rpx; border-radius: 50%; }
 .active-badge { position: absolute; top: -10rpx; right: -10rpx; font-size: 24rpx; }
 
 .divider-text { text-align: center; font-size: 26rpx; color: #555; width: 100%; display: block; margin-bottom: 4rpx; border-top: 1rpx solid rgba(0,0,0,0.06); padding-top: 16rpx; }
@@ -1097,7 +1073,6 @@ const cloudEmojiClass = (cell) => {
   font-size: 52rpx;
   font-weight: 700;
   color: #2a9d6a;
-  line-height: 1;
   height: 52rpx;
   margin-top: -6rpx;
 }
@@ -1130,7 +1105,7 @@ const cloudEmojiClass = (cell) => {
   background: #36c88a;
 }
 .p-label { font-size: 24rpx; color: #555; }
-.p-emoji { font-size: 36rpx; margin: 0 10rpx; }
+.p-emoji { width: 36rpx; height: 36rpx; margin: 0 10rpx; }
 .p-val-blue { color: #156B8C; font-weight: bold; font-size: 26rpx; }
 .p-val-cyan { color: #167A7A; font-weight: bold; font-size: 26rpx; }
 .ml20 { margin-left: 20rpx; }
@@ -1170,7 +1145,6 @@ const cloudEmojiClass = (cell) => {
 @keyframes suggest-spin {
   to { transform: rotate(360deg); }
 }
-.ai-tag { background: #D8D2FA; color: #5B48B2; font-size: 22rpx; padding: 4rpx 16rpx; border-radius: 10rpx; font-weight: bold; display: inline-block; margin-bottom: 10rpx; }
 .suggest-scroll {
   height: 280rpx;
   max-height: 36vh;

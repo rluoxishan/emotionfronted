@@ -2,6 +2,18 @@
   <page-meta :page-style="pageOverlayLockStyle" />
   <view class="page-wrap">
     <AppNavBar title="行动" :show-back="false" variant="mint" />
+    <view class="date-bar">
+      <view class="date-arrow" @click="goPrevDay">
+        <text class="date-arrow-icon">‹</text>
+      </view>
+      <view class="date-display">
+        <text class="date-calendar-icon">📅</text>
+        <text class="date-text">{{ displayDate }}</text>
+      </view>
+      <view class="date-arrow" @click="goNextDay">
+        <text class="date-arrow-icon">›</text>
+      </view>
+    </view>
     <view class="container">
     <!-- 加载状态 -->
     <view class="loading" v-if="loading">
@@ -13,11 +25,11 @@
       <view class="action-header">
         <view class="action-title">
           <view class="title-icon">✊</view>
-          <text class="title-text">今日行动力</text>
+          <text class="title-text">{{ dayLabel }}行动力</text>
         </view>
         <view class="action-desc">跟着情绪完成，每一个小行动</view>
         <view class="progress-text">
-          今日已完成 <text class="complete">{{ completedCount }}</text> / 
+          {{ dayLabel }}已完成 <text class="complete">{{ completedCount }}</text> / 
           <text class="total">{{ totalCount }}</text> 个小行动
         </view>
       </view>
@@ -30,9 +42,10 @@
 
     <!-- 行动计划卡片（只有当有未完成任务时才显示） -->
     <view class="card plan-card" v-if="currentPlan && !loading">
-      <button 
-        class="btn-mark" 
-        @click.stop="markCurrentTaskDone" 
+      <button
+        class="btn-mark"
+        v-if="!isPastDay"
+        @click.stop="markCurrentTaskDone"
         :disabled="currentPlan.completed || submitting"
         :class="{'btn-mark-success': markSuccess}"
       >
@@ -44,7 +57,7 @@
           <text class="title-text">当前行动计划</text>
         </view>
       </view>
-      <view class="plan-content plan-content-tap" @click="openEditModal(currentPlan)">
+      <view class="plan-content" :class="{ 'plan-content-tap': !isPastDay }" @click="!isPastDay && openEditModal(currentPlan)">
         <text class="plan-name">{{ currentPlan.theme }}</text>
         <view class="plan-detail">
           <text>{{ currentPlan.plan }}</text>
@@ -63,7 +76,7 @@
       </view>
       <view class="todo-list" v-if="todoList.length > 0">
         <view class="todo-item" v-for="(item, index) in todoList" :key="item.task_id || index">
-          <view class="todo-main" @click="openEditModal(item)">
+          <view class="todo-main" @click="!isPastDay && openEditModal(item)">
             <view class="todo-check-icon" :class="{'checked': item.completed}">
               <text>✓</text>
             </view>
@@ -89,8 +102,8 @@
           <view 
             class="todo-check-btn" 
             :class="{'checked': item.completed}" 
-            @click.stop="toggleTaskStatus(index)"
-            :disabled="submitting"
+            @click.stop="!isPastDay && toggleTaskStatus(index)"
+            :disabled="submitting || isPastDay"
           >
             <text v-if="item.completed">✓</text>
           </view>
@@ -102,7 +115,7 @@
     </view>
 
     <!-- 底部按钮 -->
-    <view class="btn-group" v-if="!loading">
+    <view class="btn-group" v-if="!loading && !isPastDay">
       <button class="btn-generate" :disabled="aiPlanLoading" @click="generatePlan">
         <text class="btn-icon">✨</text>
         {{ aiPlanLoading ? '生成中…' : '生成行动计划' }}
@@ -455,7 +468,10 @@ const totalMinutesToStartTuple = (totalM) => {
   return [Math.floor(t / 60), t % 60]
 }
 
-const getCurrentDate = () => {
+// ===== 日期切换 =====
+const selectedDate = ref(getTodayStr())
+
+function getTodayStr() {
   const d = new Date()
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -463,9 +479,50 @@ const getCurrentDate = () => {
   return `${y}-${m}-${day}`
 }
 
+const displayDate = computed(() => {
+  const d = selectedDate.value
+  const today = getTodayStr()
+  if (d === today) return `今天 ${d}`
+  const parts = d.split('-')
+  return `${parts[0]}年${parseInt(parts[1])}月${parseInt(parts[2])}日`
+})
+
+const dayLabel = computed(() => {
+  const d = selectedDate.value
+  const today = getTodayStr()
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  const ys = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const ts = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`
+  if (d === today) return '今日'
+  if (d === yesterday) return '昨日'
+  if (d === tomorrow) return '明日'
+  return ''
+})
+
+const isPastDay = computed(() => {
+  return selectedDate.value < getTodayStr()
+})
+
+const goPrevDay = () => {
+  const d = new Date(selectedDate.value)
+  d.setDate(d.getDate() - 1)
+  selectedDate.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  fetchDailyActions()
+}
+
+const goNextDay = () => {
+  const d = new Date(selectedDate.value)
+  d.setDate(d.getDate() + 1)
+  selectedDate.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  fetchDailyActions()
+}
+
 /** 与接口示例一致：yyyy-MM-dd HH:mm:ss（与 record_date 同一天） */
 const formatDateTimeForApi = (totalMin) => {
-  const d = getCurrentDate()
+  const d = selectedDate.value
   const h = Math.floor(totalMin / 60) % 24
   const mi = totalMin % 60
   return `${d} ${pad2(h)}:${pad2(mi)}:00`
@@ -737,7 +794,7 @@ const fetchDailyActions = async () => {
   try {
     loading.value = true
     const res = await get('/student/daily-actions/me/actions', {
-      recordDate: getCurrentDate()
+      recordDate: selectedDate.value
     })
     if (res.code === 0) {
       parseTaskList(res.data)
@@ -754,7 +811,7 @@ const updateTaskStatus = async (task_id, status) => {
   submitting.value = true
   try {
     const res = await patch('/student/daily-actions/me/task/status', {
-      record_date: getCurrentDate(),
+      record_date: selectedDate.value,
       task_id: Number(task_id),
       status: status
     })
@@ -828,7 +885,7 @@ const submitTaskModal = async () => {
   try {
     if (taskModalMode.value === 'add') {
       const res = await post('/student/daily-actions/me/append', {
-        record_date: getCurrentDate(),
+        record_date: selectedDate.value,
         tasks: [task]
       })
       if (res.code === 0) {
@@ -846,7 +903,7 @@ const submitTaskModal = async () => {
         return
       }
       const body = {
-        record_date: getCurrentDate(),
+        record_date: selectedDate.value,
         task_id: tid,
         task_name: task.task_name,
         detail: task.detail,
@@ -897,7 +954,7 @@ const deleteEditTask = async () => {
   submitting.value = true
   try {
     const res = await patch('/student/daily-actions/me/task/status', {
-      record_date: getCurrentDate(),
+      record_date: selectedDate.value,
       task_id: editingTaskId.value,
       status: 'deleted'
     })
@@ -1713,5 +1770,59 @@ onPullDownRefresh(async () => {
   gap: 24rpx;
   margin-top: 8rpx;
   padding-top: 8rpx;
+}
+
+/* ===== 日期切换栏 ===== */
+.date-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 40rpx;
+  background: linear-gradient(180deg, #e6f9f4 0%, #f0faf6 100%);
+}
+
+.date-arrow {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2rpx solid rgba(82, 196, 26, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
+}
+
+.date-arrow:active {
+  background: #f0faf0;
+  transform: scale(0.95);
+}
+
+.date-arrow-icon {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #52c41a;
+  line-height: 1;
+}
+
+.date-display {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  background: #ffffff;
+  border-radius: 36rpx;
+  padding: 14rpx 32rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+}
+
+.date-calendar-icon {
+  font-size: 34rpx;
+}
+
+.date-text {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #2d3436;
+  white-space: nowrap;
 }
 </style>

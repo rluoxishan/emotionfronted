@@ -22,7 +22,7 @@
             <view class="week-chart-main">
               <view class="y-axis-labels" :class="{ 'y-axis--compact': weekEmotionAxisOrder.length > 4 }">
                 <view v-for="row in weekEmotionAxisOrder" :key="row.key" class="y-lab-cell">
-                  <text class="y-emo">{{ row.emoji }}</text>
+                  <image class="y-emo" :src="row.icon" mode="aspectFit" />
                   <text class="y-lab">{{ row.label }}</text>
                 </view>
               </view>
@@ -100,6 +100,7 @@ import { onShow } from '@dcloudio/uni-app';
 import AppNavBar from '@/components/AppNavBar.vue';
 import { fetchMyEmotionRecordPage } from '@/api/emotion.js';
 import { post, getUserInfo } from '@/utils/api.js';
+import { TYPE_META, CLOUD_ICON, getEmotionIcon } from '@/constants/emotions.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -152,23 +153,11 @@ const normalizeType = (t) => {
   return s;
 };
 
-const TYPE_META = {
-  happy: { label: '开心', color: '#8fd14f', emoji: '🥰', ring: 'ring-happy' },
-  surprise: { label: '惊喜', color: '#e91e63', emoji: '🤩', ring: 'ring-surprise' },
-  sad: { label: '难过', color: '#9c27b0', emoji: '😢', ring: 'ring-sad' },
-  angry: { label: '愤怒', color: '#f44336', emoji: '😡', ring: 'ring-angry' },
-  fear: { label: '恐惧', color: '#ff9800', emoji: '😨', ring: 'ring-fear' },
-  disgust: { label: '厌恶', color: '#795548', emoji: '🤢', ring: 'ring-disgust' },
-  neutral: { label: '平静', color: '#2196f3', emoji: '😌', ring: 'ring-neutral' },
-  anxious: { label: '焦虑', color: '#ffb74d', emoji: '🥺', ring: 'ring-other' },
-  tired: { label: '疲惫', color: '#9575cd', emoji: '😫', ring: 'ring-other' },
-  mixed: { label: '混合', color: '#78909c', emoji: '😶', ring: 'ring-other' },
-};
 
 const emotionToDisplay = (rawType) => {
   const k = normalizeType(rawType);
-  const m = TYPE_META[k] || { label: k || '其他', color: '#90a4ae', emoji: '😐', ring: 'ring-other' };
-  return { emoji: m.emoji, ringClass: m.ringClass };
+  const m = TYPE_META[k] || { label: k || '其他', color: '#90a4ae', icon: CLOUD_ICON, ring: 'ring-other' };
+  return { icon: m.icon, ringClass: m.ringClass };
 };
 
 const weekOffset = ref(0);
@@ -231,12 +220,12 @@ const weekEmotionAxisOrder = computed(() => {
     return String(la).localeCompare(String(lb), 'zh-CN');
   });
   return keys.map((key) => {
-    const meta = TYPE_META[key] || { label: key, color: '#90a4ae', emoji: '😐' };
+    const meta = TYPE_META[key] || { label: key, color: '#90a4ae', icon: CLOUD_ICON };
     return {
       key,
       label: meta.label,
       color: meta.color,
-      emoji: meta.emoji,
+      icon: meta.icon,
     };
   });
 });
@@ -255,14 +244,14 @@ const weekChartPoints = computed(() => {
     const rec = map[key];
     const hasData = !!rec;
     const raw = rec?.aiEmotionType ?? rec?.emotionType ?? '';
-    const disp = hasData ? emotionToDisplay(raw) : { emoji: '·', ringClass: 'ring-empty' };
+    const disp = hasData ? emotionToDisplay(raw) : { icon: '', ringClass: 'ring-empty' };
     const ek = hasData ? normalizeType(raw) : null;
     const yAxisIndex = ek != null && keyToIndex.has(ek) ? keyToIndex.get(ek) : null;
     cols.push({
       dowLabel: labels[i],
       dateNum: d.getDate(),
       month: d.getMonth() + 1,
-      emoji: disp.emoji,
+      icon: disp.icon,
       ringClass: disp.ringClass,
       hasData,
       emotionKey: ek,
@@ -793,9 +782,7 @@ const handleGenerateSuggest = async () => {
   padding-right: 0;
   min-height: 0;
 }
-.y-emo {
-  font-size: 22rpx;
-  line-height: 1.1;
+.y-emo { width: 28rpx; height: 28rpx;
 }
 .y-lab {
   font-size: 20rpx;
@@ -808,7 +795,7 @@ const handleGenerateSuggest = async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.y-axis--compact .y-emo {
+.y-axis--compact .y-emo { width: 28rpx; height: 28rpx;
   font-size: 20rpx;
 }
 .y-axis--compact .y-lab {
@@ -861,7 +848,6 @@ const handleGenerateSuggest = async () => {
   align-items: center;
 }
 .x-dow {
-  font-size: 22rpx;
   color: #666;
   margin-bottom: 2rpx;
 }
@@ -910,7 +896,6 @@ const handleGenerateSuggest = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22rpx;
   color: #9e9e9e;
   text-align: center;
   padding: 0 12rpx;

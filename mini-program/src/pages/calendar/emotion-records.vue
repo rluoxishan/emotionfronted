@@ -79,6 +79,7 @@ import {
   fetchMySelfAssessmentPage,
   resolveEmotionRecordImageUrl,
 } from "@/api/emotion.js";
+import { getEmotionZh as emotionZh } from "@/constants/emotions.js";
 
 const records = ref([]);
 /** aiJudgeId -> EmotionSelfAssessment，用于与识别记录关联展示 */
@@ -88,23 +89,6 @@ const current = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
 const hasMore = ref(true);
-
-const emotionZh = (v) => {
-  const s = String(v == null ? "" : v)
-    .trim()
-    .toLowerCase();
-  const map = {
-    angry: "愤怒",
-    disgust: "厌恶",
-    fear: "恐惧",
-    happy: "开心",
-    calm: "平静",
-    neutral: "平静",
-    sad: "难过",
-    surprise: "惊喜",
-  };
-  return map[s] || (s ? String(v) : "");
-};
 
 /** 与 AI 识别记录通过 aiJudgeId（或后端等价字段）关联 */
 const selfForRow = (row) => {
