@@ -5,19 +5,27 @@
 			<el-scrollbar class="flex-auto" ref="layoutAsideScrollbarRef" @mouseenter="onAsideEnterLeave(true)" @mouseleave="onAsideEnterLeave(false)">
 				<Vertical :menuList="state.menuList" />
 			</el-scrollbar>
-			<!-- 侧边栏底部管理员入口 -->
-			<div class="aside-footer" @click.stop="onPersonalClick" v-if="showAsideFooter" role="button" aria-label="打开个人中心" title="个人中心">
-				<div class="admin-btn">
-					<img v-if="userAvatar" :src="userAvatar" class="admin-avatar" />
+
+			<!-- 左侧底部账户面板 -->
+			<div class="layout-aside-account" @mouseenter="onAsideEnterLeave(true)" @mouseleave="onAsideEnterLeave(false)">
+				<div class="account-summary" @click="accountOpen = !accountOpen">
+					<img :src="userInfos.user?.avatar || userInfos.photo || ''" class="account-avatar" />
+					<div class="account-name" v-if="!themeConfig.isCollapse">{{ userInfos.user?.username || userInfos.userName || '—' }}</div>
+					<i class="iconfont icon-xiala" style="margin-left:auto" />
 				</div>
+				<div class="account-actions" v-show="accountOpen">
+					<el-button type="text" class="w-full" @click="openPersonal">个人中心</el-button>
+					<el-button type="text" class="w-full" @click="onLogout">退出登录</el-button>
+				</div>
+				<!-- 个人信息抽屉（复用原有 personal.vue） -->
+				<PersonalDrawer ref="personalDrawerRef" />
 			</div>
 		</el-aside>
 	</div>
 </template>
 
 <script setup lang="ts" name="layoutAside">
-import { defineAsyncComponent, reactive, computed, watch, onBeforeMount, ref } from 'vue';
-import { useUserInfo } from '/@/stores/userInfo';
+import { defineAsyncComponent, reactive, computed, watch, onBeforeMount, ref, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import pinia from '/@/stores/index';
 import { useRoutesList } from '/@/stores/routesList';
@@ -25,10 +33,14 @@ import { useThemeConfig } from '/@/stores/themeConfig';
 import { useTagsViewRoutes } from '/@/stores/tagsViewRoutes';
 import mittBus from '/@/utils/mitt';
 import { useI18n } from 'vue-i18n';
+import { useUserInfo } from '/@/stores/userInfo';
+import { ElMessageBox } from 'element-plus';
+import { logout } from '/@/api/login';
 
 // 引入组件
 const Logo = defineAsyncComponent(() => import('/@/layout/logo/index.vue'));
 const Vertical = defineAsyncComponent(() => import('/@/layout/navMenu/vertical.vue'));
+const PersonalDrawer = defineAsyncComponent(() => import('/@/views/admin/user/personal.vue'));
 const { locale } = useI18n();
 // 定义变量内容
 const layoutAsideScrollbarRef = ref();
@@ -43,23 +55,36 @@ const state = reactive<AsideState>({
 	clientWidth: 0,
 });
 
-// 用户信息（用于侧边栏底部头像）
-const storesUser = useUserInfo();
-const userInfos = storeToRefs(storesUser).userInfos;
-const userAvatar = computed(() => {
-	const a = userInfos.value?.user?.avatar || '';
-	const base = import.meta.env.VITE_API_URL || '';
-	if (!a) return '';
-	// 如果已经是完整 URL 或 data:，直接返回
-	if (/^(https?:)?\/\//.test(a) || a.startsWith('data:')) return a;
-	// 以 / 开头的相对路径，拼接 base
-	return `${base}${a}`;
-});
-// 始终显示底部头像（在手机端隐藏），在收起时显示小圆点头像
-const showAsideFooter = computed(() => state.clientWidth > 480);
-// 打开右侧个人抽屉，使用 mittBus 发送事件，breadcrumb 的 User 组件会监听并打开抽屉
-const onPersonalClick = () => {
-	(mittBus as any).emit('openPersonalDrawer');
+// 侧边栏底部账户面板
+const accountOpen = ref(false);
+const personalDrawerRef = ref();
+const userStore = useUserInfo();
+const { userInfos } = storeToRefs(userStore);
+
+const openPersonal = () => {
+	personalDrawerRef.value?.open?.();
+	accountOpen.value = false;
+};
+
+const onLogout = () => {
+	ElMessageBox({
+		title: '提示',
+		message: '确定要退出登录吗？',
+		showCancelButton: true,
+		confirmButtonText: '退出',
+		cancelButtonText: '取消',
+	})
+		.then(async () => {
+			try {
+				await logout();
+			} finally {
+				// 清除会话并重载
+				const { Session } = await import('/@/utils/storage');
+				Session.clear();
+				window.location.reload();
+			}
+		})
+		.catch(() => {});
 };
 
 // 设置菜单展开/收起时的宽度
@@ -184,4 +209,63 @@ watch(
 		deep: true,
 	}
 );
+// 路由表（含 meta.icon）更新后重算侧栏；仅 deep watch 全 store 在部分情况下不会随 routesList 替换而刷新
+watch(
+	() => routesList.value,
+	() => {
+		setFilterRoutes();
+	},
+	{ deep: true }
+);
+
 </script>
+
+<style scoped lang="scss">
+.layout-aside-account {
+	padding: 12px;
+	border-top: 1px solid rgba(0,0,0,0.04);
+	position: relative;
+}
+.account-summary {
+	display:flex;
+	align-items:center;
+	gap:10px;
+	cursor:pointer;
+	padding:6px 4px;
+}
+.account-avatar{
+	width:36px;
+	height:36px;
+	border-radius:6px;
+	object-fit:cover;
+}
+.account-name{
+	font-size:13px;
+	color:var(--el-text-color-primary);
+	font-weight:500;
+}
+.account-actions{
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: calc(100% - 6px);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px;
+	border-radius: 10px;
+	border: 1px solid #e7edf8;
+	background: #ffffff;
+	box-shadow: 0 10px 24px rgba(31, 45, 61, 0.14);
+	z-index: 20;
+	animation: account-pop .16s ease-out;
+}
+:deep(.account-actions .el-button) {
+	justify-content: flex-start;
+	margin-left: 0;
+}
+@keyframes account-pop {
+	from { opacity: 0; transform: translateY(6px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+</style>

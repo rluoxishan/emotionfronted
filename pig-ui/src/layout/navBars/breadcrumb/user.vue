@@ -1,84 +1,214 @@
 <template>
-	<div class="layout-navbars-breadcrumb-user pr15">
-		<div class="user-area">
-			<el-dropdown @command="onHandleCommandClick" :show-timeout="70" :hide-timeout="50">
-				<template #reference>
-					<div class="user-reference">
-						<el-avatar :size="36" :src="avatar" />
-						<span class="user-name">{{ username }}</span>
-						<el-icon class="el-icon--right"><ele-ArrowDown /></el-icon>
-					</div>
-				</template>
+	<div class="layout-navbars-breadcrumb-user pr15" :style="{ flex: layoutUserFlexNum }">
+		<el-dropdown :show-timeout="70" :hide-timeout="50" trigger="click" @command="onLanguageChange">
+			<div class="layout-navbars-breadcrumb-user-icon">
+				<i class="iconfont" :class="state.disabledI18n === 'en' ? 'icon-fuhao-yingwen' : 'icon-fuhao-zhongwen'" :title="$t('user.title1')"></i>
+			</div>
+			<template #dropdown>
 				<el-dropdown-menu>
-					<el-dropdown-item command="personal">个人中心</el-dropdown-item>
-					<el-dropdown-item divided command="logOut">退出登录</el-dropdown-item>
+					<el-dropdown-item command="zh-cn" :disabled="state.disabledI18n === 'zh-cn'">简体中文</el-dropdown-item>
+					<el-dropdown-item command="en" :disabled="state.disabledI18n === 'en'">English</el-dropdown-item>
 				</el-dropdown-menu>
-			</el-dropdown>
-
-					<el-button class="logout-btn" @click="onLogout">
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-					<path d="M16 17L21 12L16 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-					<path d="M21 12H9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-					<path d="M5 19H8C8.53043 19 9.03914 18.7893 9.41421 18.4142C9.78929 18.0391 10 17.5304 10 17V7C10 6.46957 9.78929 5.96086 9.41421 5.58579C9.03914 5.21071 8.53043 5 8 5H5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-				</svg>
-				<span class="logout-text">退出</span>
-			</el-button>
+			</template>
+		</el-dropdown>
+		<div class="layout-navbars-breadcrumb-user-icon" @click="onLockClick">
+			<el-icon :title="$t('layout.threeLockScreenTime')">
+				<ele-Lock />
+			</el-icon>
 		</div>
-
+		<div class="layout-navbars-breadcrumb-user-icon" @click="onSearchClick">
+			<el-icon :title="$t('user.title2')">
+				<ele-Search />
+			</el-icon>
+		</div>
+		<div class="layout-navbars-breadcrumb-user-icon" @click="onLayoutSetingClick">
+			<i class="icon-skin iconfont" :title="$t('user.title3')"></i>
+		</div>
+		<div class="layout-navbars-breadcrumb-user-icon">
+			<el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
+				<template #reference>
+					<el-badge :is-dot="isDot">
+						<el-icon :title="$t('user.title4')">
+							<ele-Bell />
+						</el-icon>
+					</el-badge>
+				</template>
+				<template #default>
+					<UserNews ref="newsRef" />
+				</template>
+			</el-popover>
+		</div>
+		<div class="layout-navbars-breadcrumb-user-icon mr10" @click="onScreenfullClick">
+			<i
+				class="iconfont"
+				:title="state.isScreenfull ? $t('user.title6') : $t('user.title5')"
+				:class="!state.isScreenfull ? 'icon-fullscreen' : 'icon-tuichuquanping'"
+			></i>
+		</div>
+		<!-- avatar moved to sidebar account panel (左侧栏底部) -->
+		<Search ref="searchRef" />
+		<global-websocket uri="/admin/ws/info" v-if="websocketEnable" @rollback="rollback" />
 		<personal-drawer ref="personalDrawerRef"></personal-drawer>
 	</div>
 </template>
 
-<script setup lang="ts">
-import { ElMessageBox } from 'element-plus';
-import { useUserInfo } from '/@/stores/userInfo';
+<script setup lang="ts" name="layoutBreadcrumbUser">
 import { logout } from '/@/api/login';
-import { Session } from '/@/utils/storage';
+import { ElMessageBox, ElMessage } from 'element-plus';
+import screenfull from 'screenfull';
+import { useI18n } from 'vue-i18n';
+import { useUserInfo } from '/@/stores/userInfo';
+import { useThemeConfig } from '/@/stores/themeConfig';
+import other from '/@/utils/other';
 import mittBus from '/@/utils/mitt';
+import { Session, Local } from '/@/utils/storage';
+import { formatAxis } from '/@/utils/formatTime';
+import { useMsg } from '/@/stores/msg';
 
-// 引入个人抽屉组件并准备引用
+// 引入组件
+const GlobalWebsocket = defineAsyncComponent(() => import('/@/components/Websocket/index.vue'));
+const UserNews = defineAsyncComponent(() => import('/@/layout/navBars/breadcrumb/userNews.vue'));
+const Search = defineAsyncComponent(() => import('/@/layout/navBars/breadcrumb/search.vue'));
 const PersonalDrawer = defineAsyncComponent(() => import('/@/views/admin/user/personal.vue'));
+
+// 定义变量内容
+const { locale, t } = useI18n();
+const router = useRouter();
+const stores = useUserInfo();
+const storesThemeConfig = useThemeConfig();
+const { userInfos } = storeToRefs(stores);
+const { themeConfig } = storeToRefs(storesThemeConfig);
+const searchRef = ref();
+const newsRef = ref();
 const personalDrawerRef = ref();
 
-const stores = useUserInfo();
-const { userInfos } = storeToRefs(stores);
-const username = computed(() => userInfos.value?.user?.username || '管理员');
-const avatar = computed(() => {
-	const a = userInfos.value?.user?.avatar || '';
-	const base = import.meta.env.VITE_API_URL || '';
-	if (!a) return '';
-	if (/^(https?:)?\/\//.test(a) || a.startsWith('data:')) return a;
-	return `${base}${a}`;
+interface State {
+	[key: string]: boolean | string;
+	isScreenfull: boolean;
+	disabledI18n: string;
+	disabledSize: string;
+}
+
+const state = reactive<State>({
+	isScreenfull: false,
+	disabledI18n: 'zh-cn',
+	disabledSize: 'large',
 });
 
-// 打开个人中心：使用抽屉而不是路由跳转
-const onHandleCommandClick = async (cmd: string) => {
-	if (cmd === 'personal') {
-		personalDrawerRef.value?.open?.();
-	} else if (cmd === 'logOut') {
-		await onLogout();
+// 是否开启websocket
+const websocketEnable = ref(import.meta.env.VITE_WEBSOCKET_ENABLE === 'true');
+
+// 设置分割样式
+const layoutUserFlexNum = computed(() => {
+	let num: string | number = '';
+	const { layout, isClassicSplitMenu } = themeConfig.value;
+	const layoutArr: string[] = ['defaults', 'columns'];
+	if (layoutArr.includes(layout) || (layout === 'classic' && !isClassicSplitMenu)) num = '1';
+	else num = '';
+	return num;
+});
+// 全屏点击时
+const onScreenfullClick = () => {
+	if (!screenfull.isEnabled) {
+		ElMessage.warning('暂不不支持全屏');
+		return false;
+	}
+	screenfull.toggle();
+	screenfull.on('change', () => {
+		if (screenfull.isFullscreen) state.isScreenfull = true;
+		else state.isScreenfull = false;
+	});
+};
+// 布局配置 icon 点击时
+const onLayoutSetingClick = () => {
+	mittBus.emit('openSetingsDrawer');
+};
+// 下拉菜单点击时
+const onHandleCommandClick = (path: string) => {
+	if (path === 'logOut') {
+		ElMessageBox({
+			closeOnClickModal: false,
+			closeOnPressEscape: false,
+			title: t('user.logOutTitle'),
+			message: t('user.logOutMessage'),
+			showCancelButton: true,
+			confirmButtonText: t('user.logOutConfirm'),
+			cancelButtonText: t('user.logOutCancel'),
+			buttonSize: 'default',
+			beforeClose: (action, instance, done) => {
+				if (action === 'confirm') {
+					instance.confirmButtonLoading = true;
+					instance.confirmButtonText = t('user.logOutExit');
+					setTimeout(() => {
+						done();
+						setTimeout(() => {
+							instance.confirmButtonLoading = false;
+						}, 300);
+					}, 700);
+				} else {
+					done();
+				}
+			},
+		})
+			.then(async () => {
+        // 关闭全部的标签页
+        mittBus.emit('onCurrentContextmenuClick', Object.assign({}, { contextMenuClickId: 3, ...router }));
+        // 调用注销token接口
+				await logout();
+				// 清除缓存/token等
+				Session.clear();
+				// 使用 reload 时，不需要调用 resetRoute() 重置路由
+				window.location.reload();
+			})
+			.catch(() => {});
+	} else if (path === 'personal') {
+		// 打开个人页面
+		personalDrawerRef.value.open();
+	} else {
+		router.push(path);
 	}
 };
+// 菜单搜索点击
+const onSearchClick = () => {
+	searchRef.value.openSearch();
+};
+// 语言切换
+const onLanguageChange = (lang: string) => {
+	Local.remove('themeConfig');
+	themeConfig.value.globalI18n = lang;
+	Local.set('themeConfig', themeConfig.value);
+	locale.value = lang;
+	other.useTitle();
+	initI18nOrSize('globalI18n', 'disabledI18n');
+};
+// 锁屏
+const onLockClick = () => {
+	themeConfig.value.isLockScreen = true;
+	themeConfig.value.lockScreenTime = 0;
+	Local.set('themeConfig', themeConfig.value);
+};
 
-// 监听侧栏或其他触发打开个人抽屉的事件
-(mittBus as any).on('openPersonalDrawer', () => {
-	personalDrawerRef.value?.open?.();
+// 初始化组件大小/i18n
+const initI18nOrSize = (value: string, attr: string) => {
+	state[attr] = Local.get('themeConfig')[value];
+};
+
+// 获取到消息
+const rollback = (msg: string) => {
+	useMsg().setMsg({ label: 'websocket消息', value: msg, time: formatAxis(new Date()) });
+};
+
+const isDot = computed(() => {
+	return useMsg().getAllMsg().length > 0;
 });
 
-const onLogout = async () => {
-	try {
-		await ElMessageBox.confirm('确定要退出登录吗？', '提示', { confirmButtonText: '确定', cancelButtonText: '取消' });
-		try {
-			await logout();
-		} catch {
-			/* 忽略 logout 接口错误，仍然清除本地状态 */
-		}
-		Session.clear();
-		window.location.reload();
-	} catch {
-		// 取消退出
+// 页面加载时
+onMounted(() => {
+	if (Local.get('themeConfig')) {
+		initI18nOrSize('globalComponentSize', 'disabledSize');
+		initI18nOrSize('globalI18n', 'disabledI18n');
 	}
-};
+});
 </script>
 
 <style scoped lang="scss">
@@ -86,35 +216,52 @@ const onLogout = async () => {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	height: 56px;
-	position: relative;
 
-	.user-area {
-		display:flex;align-items:center;gap:8px;
-	}
+	&-link {
+		height: 100%;
+		display: flex;
+		align-items: center;
+		white-space: nowrap;
 
-	.user-reference {
-		display:flex;align-items:center;gap:8px;cursor:pointer;color:rgba(33,74,80,0.95);
-	}
-
-	.user-name { font-weight:600;color:rgba(33,74,80,0.9);margin-left:4px; }
-
-
-		.logout-btn {
-			display:flex;
-			align-items:center;
-			gap:8px;
-			padding:8px 12px;
-			border-radius:14px;
-			background:linear-gradient(90deg, rgba(255,123,107,0.16), rgba(95,179,198,0.08));
-			border:1px solid rgba(33,74,80,0.08);
-			color:rgba(33,74,80,0.95);
-			position: fixed;
-			right: 18px;
-			top: 12px;
-			z-index: 3000;
+		&-photo {
+			width: 25px;
+			height: 25px;
+			border-radius: 100%;
 		}
-		.logout-btn svg { color: #ff7b6b; }
-		.logout-text { font-weight:600;font-size:13px;color:rgba(33,74,80,0.95); }
+	}
+
+	&-icon {
+		padding: 0 10px;
+		cursor: pointer;
+		color: var(--next-bg-topBarColor);
+		height: 50px;
+		line-height: 50px;
+		display: flex;
+		align-items: center;
+
+		&:hover {
+			background: var(--next-color-user-hover);
+
+			i {
+				display: inline-block;
+				animation: logoAnimation 0.3s ease-in-out;
+			}
+		}
+	}
+
+	:deep(.el-dropdown) {
+		color: var(--next-bg-topBarColor);
+	}
+
+	:deep(.el-badge) {
+		height: 40px;
+		line-height: 40px;
+		display: flex;
+		align-items: center;
+	}
+
+	:deep(.el-badge__content.is-fixed) {
+		top: 12px;
+	}
 }
 </style>

@@ -73,6 +73,33 @@
 }
 .select-none {
 	user-select: none;
+	position: relative;
+	width: 100vw;
+	height: 100vh;
+	overflow: hidden;
+	background: linear-gradient(
+		-45deg,
+		#6fa8ff 0%,
+		#8ec5ff 18%,
+		#a4e7d5 36%,
+		#ffd3b8 58%,
+		#ffc1d9 78%,
+		#94b8ff 100%
+	);
+	background-size: 400% 400%;
+	animation: gradient-flow 18s ease-in-out infinite;
+}
+
+@keyframes gradient-flow {
+	0% {
+		background-position: 0% 50%;
+	}
+	50% {
+		background-position: 100% 50%;
+	}
+	100% {
+		background-position: 0% 50%;
+	}
 }
 .tenant {
 	position: absolute;
@@ -97,81 +124,43 @@
 	}
 }
 .wave {
-	position: fixed;
-	width: 100%;
-	height: 100%;
-	left: 0;
-	bottom: 0;
-	z-index: 0;
-	opacity: 0.9;
-	filter: blur(0px);
+	display: none;
 }
-
-/* 页面整体布局：两列布局，居中对齐，左侧大图，右侧卡片 */
 .login-container {
 	width: 100vw;
 	height: 100vh;
-	display: grid;
-	grid-template-columns: 1fr 520px;
-	align-items: center;
-	/* 允许单元格内部水平对齐定制 */
-	justify-items: stretch;
-	gap: 4rem;
-	padding: 2rem 3rem;
-}
-
-.img {
 	display: flex;
-	justify-content: center;
 	align-items: center;
-}
-
-.img img {
+	justify-content: center;
+	padding: 0 2rem;
+	position: relative;
 	z-index: 1;
-	width: 760px; /* 放大左侧图片以符合要求 */
-	max-width: 100%;
-	border-radius: 12px;
-	box-shadow: 0 12px 30px rgba(25, 41, 61, 0.08);
-	background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,252,255,0.9));
-	padding: 2.2rem;
 }
 
 .login-title {
 	font-size: 20px;
-	font-weight: 600;
+	font-weight: 500;
 	font-family: PingFang SC, Arial, Hiragino Sans GB, Microsoft YaHei, sans-serif;
-	margin-bottom: 18px;
-	color: #0f1724;
+	margin-bottom: 32px;
 }
-
 .login-box {
 	display: flex;
 	align-items: center;
-	text-align: left;
-	width: 100%;
 	justify-content: center;
-	/* 将卡片放置到右侧单元格的偏右位置 */
-	justify-self: end;
-	margin-right: 3rem;
+	text-align: center;
 }
 
-.img {
-	/* 将左侧图片对齐到左侧单元格 */
-	justify-self: start;
-}
-
-.login-box .card {
-	width: 100%;
-	max-width: 460px;
-	background: #ffffff;
-	border-radius: 12px;
-	padding: 26px 28px;
-	box-shadow: 0 10px 30px rgba(20,32,64,0.06);
-	border: 1px solid rgba(15,23,42,0.04);
+.card {
+	background: rgba(255, 255, 255, 0.72);
+	border: 1px solid rgba(255, 255, 255, 0.45);
+	border-radius: 16px;
+	padding: 26px 28px 20px;
+	box-shadow: 0 14px 40px rgba(56, 90, 165, 0.16);
+	backdrop-filter: blur(6px);
 }
 
 .login-form {
-	width: 100%;
+	width: 400px;
 }
 
 .avatar {
@@ -187,19 +176,18 @@
 }
 
 @media screen and (max-width: 1180px) {
-	.login-container {
-		grid-template-columns: 1fr 420px;
-		gap: 2.5rem;
-		padding: 1.5rem;
+	.login-form {
+		width: 400px;
 	}
 
-	.img img {
-		width: 520px;
+	.login-form h2 {
+		font-size: 2.4rem;
+		margin: 8px 0;
 	}
 
-	.login-box .card {
-		max-width: 420px;
-		padding: 22px;
+	.avatar {
+		width: 280px;
+		height: 80px;
 	}
 }
 
@@ -208,22 +196,13 @@
 		display: none;
 	}
 
-	.img {
-		display: none;
-	}
-
 	.login-container {
-		grid-template-columns: 1fr;
-		padding: 1rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.login-box {
 		justify-content: center;
-	}
-
-	.login-box .card {
-		box-shadow: none;
-		border-radius: 8px;
-		padding: 18px;
 	}
 }

@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rmdir \"d:/大三下/软件工程实训/emotionapp/EmotionBuildByPigFrontend/.claude/skills/\" && echo \"已清理空目录\")",
+      "Read(//c/Users/ASUS/.claude/**)",
+      "Read(//c/Users/ASUS/**)",
+      "Bash(git fetch *)",
+      "Bash(git merge *)"
+    ],
+    "additionalDirectories": [
+      "d:\\大三下\\软件工程实训\\emotionapp\\EmotionBuildByPigFrontend\\.claude\\skills"
+    ]
+  }
+}

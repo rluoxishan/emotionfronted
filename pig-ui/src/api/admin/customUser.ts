@@ -85,3 +85,27 @@ export const assignCustomUserRoles = (data: { userId: string | number; roleIds: 
 		data,
 	});
 };
+
+/** 批量导入（Excel 必传，zip 可选） */
+export const importCustomUsers = (
+	formData: FormData,
+	params?: { strictFaceMatch?: boolean; dryRun?: boolean }
+) => {
+	return request({
+		url: '/admin/custom-user/import',
+		method: 'post',
+		data: formData,
+		params,
+		// 勿手动写 multipart/form-data：缺少 boundary 时服务端无法解析；交给 axios 自动带 boundary
+	});
+};
+
+/** 按筛选条件导出（返回 Excel blob） */
+export const exportCustomUsers = (params: Record<string, any>) => {
+	return request({
+		url: '/admin/custom-user/export',
+		method: 'get',
+		params,
+		responseType: 'blob',
+	});
+};

@@ -274,13 +274,6 @@
 							@change="onAddFilterChange('invert')"></el-switch>
 					</div>
 				</div>
-				<div class="layout-breadcrumb-seting-bar-flex mt15">
-					<div class="layout-breadcrumb-seting-bar-flex-label">{{ $t('layout.fourIsWartermark') }}</div>
-					<div class="layout-breadcrumb-seting-bar-flex-value">
-						<el-switch v-model="getThemeConfig.isWartermark" size="small"
-							@change="onWartermarkChange"></el-switch>
-					</div>
-				</div>
 				<!-- 其它设置 -->
 				<el-divider content-position="left">{{ $t('layout.fiveTitle') }}</el-divider>
 				<div class="layout-breadcrumb-seting-bar-flex mt15">
@@ -439,7 +432,6 @@ import commonFunction from '/@/utils/commonFunction';
 import other from '/@/utils/other';
 import mittBus from '/@/utils/mitt';
 import { useDark } from '@vueuse/core';
-import { useUserInfo } from '/@/stores/userInfo';
 
 // 定义变量内容
 const { locale } = useI18n();
@@ -570,10 +562,10 @@ const onAddDarkChange = () => {
 		isDark.value = false;
 	}
 };
-// 4、界面显示 --> 开启水印
-const onWartermarkChange = () => {
-	const username = useUserInfo().userInfos.user?.username || getThemeConfig.value.globalTitle;
-	getThemeConfig.value.isWartermark ? Watermark.set(username) : Watermark.del();
+// 4、界面显示 --> 关闭水印
+const disableWartermark = () => {
+	getThemeConfig.value.isWartermark = false;
+	Watermark.del();
 	setLocalThemeConfig();
 };
 
@@ -669,7 +661,7 @@ onMounted(() => {
 		});
 		// 监听登录成功后重新加载水印
 		mittBus.on('updateWartermark', () => {
-			onWartermarkChange();
+			disableWartermark();
 		});
 		setTimeout(() => {
 			// 默认样式
@@ -681,7 +673,7 @@ onMounted(() => {
 			// 深色模式
 			if (getThemeConfig.value.isIsDark) onAddDarkChange();
 			// 开启水印
-			onWartermarkChange();
+			disableWartermark();
 			// 语言国际化
 			if (Local.get('themeConfig')) locale.value = Local.get('themeConfig').globalI18n;
 			// 初始化菜单样式等

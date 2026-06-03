@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npx uni *)",
+      "Bash(sed -i 's/\\\\.mood-emoji { font-size: 52rpx; }/.mood-emoji { width: 54rpx; height: 54rpx; }/' src/pages/index/capture.vue)",
+      "Bash(sed -i 's/font-size: 54rpx;$/width: 54rpx; height: 54rpx;/' src/pages/index/capture.vue)",
+      "Bash(sed -i '/line-height: 1;/d' src/pages/index/capture.vue)",
+      "Bash(sed -i '/display: inline-block;/d' src/pages/index/capture.vue)",
+      "Bash(sed -i 's/\\\\.orb-emoji { font-size: 54rpx; }/.orb-emoji { width: 54rpx; height: 54rpx; }/' src/pages/index/capture.vue)",
+      "Bash(sed -i 's/\\\\.p-emoji { font-size: 36rpx;/.p-emoji { width: 36rpx; height: 36rpx;/' src/pages/index/capture.vue)",
+      "Bash(sed -i \"s/emoji: '😐'/icon: CLOUD_ICON/g\" src/pages/calendar/index.vue)",
+      "Bash(sed -i \"s/emoji: m\\\\.emoji/icon: m.icon/g\" src/pages/calendar/index.vue)",
+      "Bash(sed -i \"s/emoji: meta\\\\.emoji/icon: meta.icon/g\" src/pages/calendar/index.vue)",
+      "Bash(sed -i \"s/emoji: '·'/icon: ''/g\" src/pages/calendar/index.vue)",
+      "Bash(sed -i \"s/emoji: disp\\\\.emoji/icon: disp.icon/g\" src/pages/calendar/index.vue)"
+    ]
+  }
+}

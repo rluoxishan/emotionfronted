@@ -1,12 +1,20 @@
 <template>
-  <el-drawer v-model="visible" :title="$t('personal.name')" size="40%">
+  <el-drawer
+    v-model="visible"
+    :title="$t('personal.name')"
+    size="46%"
+    :append-to-body="true"
+    :z-index="4000"
+    modal-class="personal-drawer-mask"
+    class="personal-drawer-panel"
+  >
     <el-tabs class="demo-tabs">
       <el-tab-pane label="基本信息" v-loading="loading">
         <el-form :model="formData" :rules="ruleForm" label-width="100px" class="mt30" ref="formdataRef">
           <el-row :gutter="20">
             <el-col :span="24" class="mb20">
               <el-form-item prop="avatar">
-                <ImageUpload v-model="formData.avatar" borderRadius="50%">
+                <ImageUpload v-model="formData.avatar" borderRadius="50%" class="personal-avatar-upload">
                   <template #empty>
                     <el-icon>
                       <Avatar/>
@@ -14,11 +22,6 @@
                     <span>请上传头像</span>
                   </template>
                 </ImageUpload>
-              </el-form-item>
-            </el-col>
-            <el-col :span="24" class="mb20">
-              <el-form-item label="用户名" prop="username">
-                <el-input v-model="formData.username" clearable disabled></el-input>
               </el-form-item>
             </el-col>
             <el-col :span="24" class="mb20">
@@ -33,13 +36,13 @@
               </el-form-item>
             </el-col>
             <el-col :span="24" class="mb20">
-              <el-form-item label="昵称" prop="nickname">
-                <el-input v-model="formData.nickname" placeholder="请输入昵称" clearable></el-input>
+              <el-form-item label="姓名" prop="name">
+                <el-input v-model="formData.name" placeholder="请输入姓名" clearable></el-input>
               </el-form-item>
             </el-col>
             <el-col :span="24" class="mb20">
-              <el-form-item label="姓名" prop="name">
-                <el-input v-model="formData.name" placeholder="请输入姓名" clearable></el-input>
+              <el-form-item label="昵称" prop="nickname">
+                <el-input v-model="formData.nickname" placeholder="请输入昵称" clearable></el-input>
               </el-form-item>
             </el-col>
             <el-col :span="24" class="mb20">
@@ -663,5 +666,18 @@ defineExpose({
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+</style>
+
+<style lang="scss">
+.personal-drawer-mask {
+  background: rgba(17, 24, 39, 0.26) !important;
+}
+.personal-drawer-panel {
+  box-shadow: -12px 0 28px rgba(15, 23, 42, 0.14);
+}
+/* 个人中心头像仅保留预览与替换，不显示删除入口 */
+.personal-avatar-upload .el-upload-list__item-delete {
+  display: none !important;
 }
 </style>

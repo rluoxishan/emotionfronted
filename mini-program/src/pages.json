@@ -1,0 +1,185 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/login/forget-password",
+      "style": {
+        "navigationBarTitleText": "找回密码",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/index/capture",
+      "style": {
+        "navigationBarTitleText": "情绪日历与打卡",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/calendar/index",
+      "style": {
+        "navigationBarTitleText": "本周情绪与统计",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/calendar/emotion-records",
+      "style": {
+        "navigationBarTitleText": "历史识别记录",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/action/action",
+      "style": {
+        "navigationBarTitleText": "行动",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "enablePullDownRefresh": true,
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "个人中心",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#E6F7F4",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/detail",
+      "style": {
+        "navigationBarTitleText": "资料与账号",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/face-info",
+      "style": {
+        "navigationBarTitleText": "人脸与识别",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/edit-nickname",
+      "style": {
+        "navigationBarTitleText": "修改昵称",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/edit-email",
+      "style": {
+        "navigationBarTitleText": "修改邮箱",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/edit-avatar",
+      "style": {
+        "navigationBarTitleText": "更换头像",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/edit-face",
+      "style": {
+        "navigationBarTitleText": "录入人脸",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/edit-password",
+      "style": {
+        "navigationBarTitleText": "修改密码",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/settings",
+      "style": {
+        "navigationBarTitleText": "账户与安全",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "欢迎",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#EDEDED",
+        "navigationBarTextStyle": "black"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "情绪助手",
+    "navigationBarBackgroundColor": "#EDEDED",
+    "backgroundColor": "#EDEDED"
+  },
+  "tabBar": {
+    "color": "#9aa0a6",
+    "selectedColor": "#0f766e",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/capture",
+        "text": "首页",
+        "iconPath": "static/tab/tab-capture.png",
+        "selectedIconPath": "static/tab/tab-capture-active.png"
+      },
+      {
+        "pagePath": "pages/calendar/index",
+        "text": "记录",
+        "iconPath": "static/tab/tab-record.png",
+        "selectedIconPath": "static/tab/tab-record-active.png"
+      },
+      {
+        "pagePath": "pages/action/action",
+        "text": "行动",
+        "iconPath": "static/tab/tab-action.png",
+        "selectedIconPath": "static/tab/tab-action-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "个人主页",
+        "iconPath": "static/tab/tab-profile.png",
+        "selectedIconPath": "static/tab/tab-profile-active.png"
+      }
+    ]
+  }
+}
