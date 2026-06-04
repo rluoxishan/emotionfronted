@@ -1105,14 +1105,15 @@ n.selected-mood-label { position: absolute; top: calc(50% + 84rpx); left: 50%; t
   background: #36c88a;
 }
 .p-label { font-size: 24rpx; color: #555; }
-.p-emoji { width: 36rpx; height: 36rpx; margin: 0 10rpx; }
+.p-emoji { width: 36rpx; height: 36rpx; margin: 0 10rpx; flex-shrink: 0; display: block; }
 .p-val-blue { color: #156B8C; font-weight: bold; font-size: 26rpx; }
 .p-val-cyan { color: #167A7A; font-weight: bold; font-size: 26rpx; }
 .ml20 { margin-left: 20rpx; }
 
 .self-card-mini { background: #FFF; border-radius: 24rpx; padding: 20rpx; margin-bottom: 25rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.02); }
-.card-row { display: flex; align-items: center; margin-bottom: 10rpx; }
+.card-row { display: flex; align-items: center; margin-bottom: 10rpx; flex-wrap: wrap; }
 .c-label { font-size: 24rpx; color: #777; margin-right: 10rpx; }
+.c-emoji { width: 36rpx; height: 36rpx; margin: 0 10rpx; flex-shrink: 0; display: block; }
 .c-tag-green { background: #D5F6B9; padding: 4rpx 16rpx; border-radius: 12rpx; color: #4B8519; font-size: 24rpx; font-weight: bold; }
 .card-diary { font-size: 26rpx; color: #444; margin-top: 12rpx; line-height: 1.4; border-top: 1rpx solid #F5F5F5; padding-top: 12rpx; }
 

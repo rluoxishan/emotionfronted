@@ -73,6 +73,13 @@ export default {
 		assignRolesTitle: 'Assign user roles',
 		assignRolesPlaceholder: 'Select roles (multiple)',
 		assignRolesEmpty: 'No available roles',
+		headmasterClasses: 'Head-teacher classes',
+		headmasterDialogTitle: 'Head teacher & classes',
+		headmasterTabRoles: 'Roles',
+		headmasterTabClasses: 'Classes',
+		headmasterTabClassesHint: 'Only classes in the teacher’s college. Saving assigns ROLE_HEADMASTER if missing.',
+		headmasterNoCollege: 'Set the teacher’s college in user profile first',
+		headmasterNoCandidates: 'No classes in this college',
 	},
 	sysuser: {
 		index: '#',

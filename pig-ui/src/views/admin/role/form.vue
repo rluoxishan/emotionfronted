@@ -45,16 +45,19 @@
             <el-option v-for="item in scopeRefOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-alert
-          v-if="isHeadmasterScopeType"
-          type="warning"
-          :closable="false"
-          show-icon
-          class="mt8"
-        >
-          {{ $t('sysrole.headmasterScopeHint') }}
+        <el-alert type="info" :closable="false" show-icon class="mt8">
+          {{ $t('sysrole.headmasterGuide') }}
         </el-alert>
       </template>
+      <el-alert
+        v-if="!form.roleId && form.createMode === 'normal'"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mt8"
+      >
+        {{ $t('sysrole.headmasterGuide') }}
+      </el-alert>
     </el-form>
     <template #footer>
 			<span class="dialog-footer">
@@ -81,21 +84,12 @@ const emit = defineEmits(['refresh']);
 const {t} = useI18n();
 const { org_scope_type } = useDict('org_scope_type');
 
-/**
- * 查看范围：优先用字典 org_scope_type。若后端尚未同步「班主任」项，前端兜底补一条，避免下拉里缺项。
- */
+/** 查看范围：ALL/COLLEGE/MAJOR；班主任不走范围角色，使用系统 ROLE_HEADMASTER */
 const orgScopeTypeOptions = computed(() => {
 	const arr = org_scope_type.value;
 	const list = Array.isArray(arr) ? arr.map((i: any) => ({ ...i })) : [];
-	const hasHeadmaster = list.some((i: any) => String(i?.value ?? '').toUpperCase() === 'HEADMASTER');
-	if (!hasHeadmaster) {
-		list.push({ label: t('sysrole.scopeHeadmaster'), value: 'HEADMASTER' });
-	}
-	return list;
+	return list.filter((i: any) => String(i?.value ?? '').toUpperCase() !== 'HEADMASTER');
 });
-
-/** 字典项 HEADMASTER（班主任）仅作说明：不能走 /role/with-scope */
-const isHeadmasterScopeType = computed(() => String(form.scopeType ?? '').toUpperCase() === 'HEADMASTER');
 
 // 定义变量内容
 const dataFormRef = ref();
@@ -321,10 +315,6 @@ const onSubmit = async () => {
     if (form.roleId) {
       await putObj(form);
     } else if (form.createMode === 'scoped') {
-      if (String(form.scopeType ?? '').toUpperCase() === 'HEADMASTER') {
-        useMessage().error(t('sysrole.headmasterNotViaScoped'));
-        return;
-      }
       await addObjWithScope({
         roleName: form.roleName,
         roleDesc: form.roleDesc || '',

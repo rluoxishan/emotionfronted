@@ -35,6 +35,8 @@ const BACKEND_PATH_TO_VIEW: Record<string, string> = {
 	'admin/student/emotion': 'admin/student/emotion',
 	'admin/student/emotion/index': 'admin/student/emotion',
 	'admin/student/emotion/page': 'admin/student/emotion',
+	'admin/console/index': 'admin/console/index',
+	'admin/student/emotion/dashboard': 'admin/console/index',
 };
 
 function resolveViewPathForGlob(pathNoLeadingSlash: string): string {

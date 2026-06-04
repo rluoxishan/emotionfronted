@@ -86,3 +86,30 @@ export const putClassHeadmaster = (data: { classId: number; teacherUserId: numbe
 /** 当前用户任班主任的班级列表 */
 export const listHeadmasterMineClasses = () =>
 	request({ url: `${BASE}/class/headmaster/mine`, method: 'get' });
+
+/** 指定教师（user_base.id）担任班主任的班级 */
+export const listHeadmasterClassesByTeacher = (teacherUserId: number | string) =>
+	request({ url: `${BASE}/class/headmaster/by-teacher`, method: 'get', params: { teacherUserId } });
+
+/** 某学院下可指派班主任的班级候选项 */
+export const listClassHeadmasterCandidates = (collegeId: number | string) =>
+	request({ url: `${BASE}/class/headmaster/candidates`, method: 'get', params: { collegeId } });
+
+/** 专业下班级列表（含班主任：headmasterUserId、headmasterName、teacherId） */
+export type ClassInfoListVO = {
+	id?: number | string;
+	className?: string;
+	classCode?: string;
+	majorId?: number | string;
+	gradeId?: number | string;
+	status?: number;
+	/** teacher_info.id */
+	teacherId?: number | string;
+	/** user_base.id，指派接口 teacherUserId 用此字段 */
+	headmasterUserId?: number | string | null;
+	headmasterName?: string | null;
+	headmasterLoginAccount?: string | null;
+};
+
+export const listSchoolClasses = (params: { majorId: number | string; keyword?: string }) =>
+	request({ url: `${BASE}/class/list`, method: 'get', params });

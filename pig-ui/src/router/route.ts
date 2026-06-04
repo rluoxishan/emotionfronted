@@ -49,6 +49,20 @@ export const dynamicRoutes: Array<RouteRecordRaw> = [
 		},
 	},
 	{
+		path: '/admin/console/index',
+		name: 'adminEmotionConsole',
+		component: () => import('/@/views/admin/console/index.vue'),
+		meta: {
+			title: '控制台',
+			isLink: '',
+			isHide: false,
+			isKeepAlive: true,
+			isAffix: false,
+			isIframe: false,
+			icon: 'iconfont icon-shuju',
+		},
+	},
+	{
 		path: '/personal',
 		name: 'router.personal',
 		component: () => import('/@/views/admin/user/personal.vue'),

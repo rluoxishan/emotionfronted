@@ -18,7 +18,7 @@
 					<el-form-item :label="$t('customUser.accountOrPhone')" prop="accountOrPhone">
 						<el-input v-model="state.queryForm.accountOrPhone" :placeholder="$t('customUser.accountOrPhoneTip')" clearable class="query-input-account" />
 					</el-form-item>
-<!-- 学工号与性别对调：先显示学工号，再昵称，再性别 -->
+<!-- 学工号与性别对调：先显示学工号，再性别 -->
 					<el-form-item :label="$t('customUser.workCode')" prop="workCode">
 						<el-input v-model="state.queryForm.workCode" :placeholder="$t('customUser.queryWorkCodeTip')" clearable class="query-input-code" @keyup.enter="getDataList" />
 					</el-form-item>
@@ -29,11 +29,6 @@
 
 
 					
-
-
-					<el-form-item :label="$t('sysuser.nickname')" prop="nickname">
-						<el-input v-model="state.queryForm.nickname" :placeholder="$t('customUser.queryNicknameTip')" clearable class="query-input-nickname" @keyup.enter="getDataList" />
-					</el-form-item>
 
 
 					<el-form-item :label="$t('customUser.gender')" prop="gender">
@@ -178,7 +173,6 @@
 					</template>
 				</el-table-column>
 				<el-table-column :label="$t('customUser.realName')" prop="realName" show-overflow-tooltip width="160" />
-				<el-table-column :label="$t('sysuser.nickname')" prop="nickname" show-overflow-tooltip width="88" />
 				<!-- 隐藏手机号按要求，不再显示 -->
 				<el-table-column :label="$t('customUser.status')" width="90" show-overflow-tooltip>
 					<template #default="scope">
@@ -191,7 +185,7 @@
 					</template>
 				</el-table-column>
 				<!-- 创建时间已移除，不在列表显示 -->
-				<el-table-column :label="$t('common.action')" width="230" fixed="right">
+				<el-table-column :label="$t('common.action')" width="300" fixed="right">
 					<template #default="scope">
 						<div class="action-grid">
 							<div>
@@ -202,6 +196,17 @@
 							<div>
 								<el-button v-auth="'custom_user_edit'" size="small" type="warning" icon="UserFilled" @click="openAssignRoleDialog(scope.row)">
 									{{ $t('customUser.assignRoles') }}
+								</el-button>
+							</div>
+							<div v-if="isTeacherRow(scope.row)">
+								<el-button
+									v-auth="'school_org_edit'"
+									size="small"
+									type="success"
+									icon="School"
+									@click="openAssignRoleDialog(scope.row, 'classes')"
+								>
+									{{ $t('customUser.headmasterClasses') }}
 								</el-button>
 							</div>
 						</div>
@@ -248,7 +253,7 @@
 		<el-dialog v-model="importDialog.visible" title="批量导入用户" width="720px" :close-on-click-modal="false" destroy-on-close>
 			<div class="import-grid">
 				<div class="import-left">
-					<div class="import-section-title">1）上传 Excel（必传）</div>
+					<div class="import-section-title">1）上传 Excel（与 zip 至少选一）</div>
 					<el-upload
 						:limit="1"
 						:auto-upload="false"
@@ -291,7 +296,7 @@
 			<div class="import-tips">
 				<div class="tip-title">接口与参数</div>
 				<div class="tip-line">- POST /admin/custom-user/import（multipart/form-data）</div>
-				<div class="tip-line">- 表单字段：excel（必传 .xlsx）、facesZip（可选 .zip）</div>
+				<div class="tip-line">- 表单字段：excel（.xlsx）、facesZip（.zip），至少传一个；仅 zip 时按手机号更新已存在用户人脸</div>
 				<div class="tip-line">- Query：strictFaceMatch（默认 true）、dryRun（默认 false）</div>
 
 				<div class="tip-title mt10">Excel 表头（第一行必须为英文列名）</div>
@@ -346,34 +351,79 @@
 			</template>
 		</el-dialog>
 
-		<el-dialog v-model="roleDialog.visible" :title="$t('customUser.assignRolesTitle')" width="520px" :close-on-click-modal="false" destroy-on-close>
+		<el-dialog
+			v-model="roleDialog.visible"
+			:title="roleDialog.showHeadmasterTab ? $t('customUser.headmasterDialogTitle') : $t('customUser.assignRolesTitle')"
+			:width="roleDialog.showHeadmasterTab ? '720px' : '520px'"
+			:close-on-click-modal="false"
+			destroy-on-close
+		>
 			<el-form label-width="90px">
 				<el-form-item :label="$t('customUser.realName')">
 					<el-input :model-value="roleDialog.userName" disabled />
 				</el-form-item>
-				<el-form-item :label="$t('sysuser.role')">
-					<el-select
-						v-model="roleDialog.selectedRoleIds"
-						multiple
-						filterable
-						clearable
-						collapse-tags
-						collapse-tags-tooltip
-						class="w100"
-						:placeholder="$t('customUser.assignRolesPlaceholder')"
-						:loading="roleDialog.loading"
-					>
-						<el-option
-							v-for="item in roleDialog.roleOptions"
-							:key="item.value"
-							:label="item.label"
-							:value="item.value"
-						/>
-					</el-select>
-					<div v-if="!roleDialog.loading && roleDialog.roleOptions.length === 0" class="text-info mt6">
-						{{ $t('customUser.assignRolesEmpty') }}
-					</div>
-				</el-form-item>
+				<el-tabs v-if="roleDialog.showHeadmasterTab" v-model="roleDialog.activeTab">
+					<el-tab-pane :label="$t('customUser.headmasterTabRoles')" name="roles">
+						<el-form-item :label="$t('sysuser.role')" label-width="90px" class="mt8">
+							<el-select
+								v-model="roleDialog.selectedRoleIds"
+								multiple
+								filterable
+								clearable
+								collapse-tags
+								collapse-tags-tooltip
+								class="w100"
+								:placeholder="$t('customUser.assignRolesPlaceholder')"
+								:loading="roleDialog.loading"
+							>
+								<el-option v-for="item in roleDialog.roleOptions" :key="item.value" :label="item.label" :value="item.value" />
+							</el-select>
+						</el-form-item>
+					</el-tab-pane>
+					<el-tab-pane :label="$t('customUser.headmasterTabClasses')" name="classes">
+						<el-alert type="info" :closable="false" show-icon class="mb12">
+							{{ $t('customUser.headmasterTabClassesHint') }}
+						</el-alert>
+						<div v-if="roleDialog.headmasterLoading" class="text-secondary text-sm">加载中…</div>
+						<el-alert v-else-if="!roleDialog.teacherCollegeId" type="warning" :closable="false" show-icon>
+							{{ $t('customUser.headmasterNoCollege') }}
+						</el-alert>
+						<el-alert v-else-if="!roleDialog.classCandidates.length" type="warning" :closable="false" show-icon>
+							{{ $t('customUser.headmasterNoCandidates') }}
+						</el-alert>
+						<el-checkbox-group v-else v-model="roleDialog.selectedClassIds" class="headmaster-class-list">
+							<el-checkbox v-for="c in roleDialog.classCandidates" :key="c.classId" :value="c.classId" class="headmaster-class-item">
+								{{ c.className }}<span v-if="c.majorName" class="text-secondary">（{{ c.majorName }}）</span>
+								<span
+									v-if="c.headmasterName && c.headmasterUserId !== roleDialog.userId"
+									class="text-secondary"
+								>
+									 · {{ c.headmasterName }}
+								</span>
+							</el-checkbox>
+						</el-checkbox-group>
+					</el-tab-pane>
+				</el-tabs>
+				<template v-else>
+					<el-form-item :label="$t('sysuser.role')">
+						<el-select
+							v-model="roleDialog.selectedRoleIds"
+							multiple
+							filterable
+							clearable
+							collapse-tags
+							collapse-tags-tooltip
+							class="w100"
+							:placeholder="$t('customUser.assignRolesPlaceholder')"
+							:loading="roleDialog.loading"
+						>
+							<el-option v-for="item in roleDialog.roleOptions" :key="item.value" :label="item.label" :value="item.value" />
+						</el-select>
+						<div v-if="!roleDialog.loading && roleDialog.roleOptions.length === 0" class="text-info mt6">
+							{{ $t('customUser.assignRolesEmpty') }}
+						</div>
+					</el-form-item>
+				</template>
 			</el-form>
 			<template #footer>
 				<span class="dialog-footer">
@@ -388,9 +438,24 @@
 </template>
 
 <script lang="ts" name="systemUser" setup>
-import { assignCustomUserRoles, customUserPage, delCustomUser, exportCustomUsers, getCustomUserProfile, getCustomUserRoleIds, importCustomUsers, patchCustomUserStatus } from '/@/api/admin/customUser';
+import {
+	assignCustomUserRoles,
+	customUserPage,
+	delCustomUser,
+	exportCustomUsers,
+	getCustomUserDetails,
+	getCustomUserRoleIds,
+	importCustomUsers,
+	patchCustomUserStatus,
+} from '/@/api/admin/customUser';
 import { list as listRole } from '/@/api/admin/role';
-import { schoolOrgTree, schoolOrgGradeList } from '/@/api/admin/schoolOrgManage';
+import {
+	listClassHeadmasterCandidates,
+	listHeadmasterClassesByTeacher,
+	putClassHeadmaster,
+	schoolOrgTree,
+	schoolOrgGradeList,
+} from '/@/api/admin/schoolOrgManage';
 import { BasicTableProps, useTable } from '/@/hooks/table';
 import { useMessage, useMessageBox } from '/@/hooks/message';
 import { useDict } from '/@/hooks/dict';
@@ -433,6 +498,14 @@ const queryRef = ref();
 const showSearch = ref(true);
 const selectObjs = ref([]) as any;
 const multiple = ref(true);
+type HeadmasterClassOption = {
+	classId: number;
+	className: string;
+	majorName?: string;
+	headmasterName?: string;
+	headmasterUserId?: number;
+};
+
 const roleDialog = reactive({
 	visible: false,
 	loading: false,
@@ -441,7 +514,19 @@ const roleDialog = reactive({
 	userName: '',
 	selectedRoleIds: [] as string[],
 	roleOptions: [] as { label: string; value: string }[],
+	showHeadmasterTab: false,
+	activeTab: 'roles' as 'roles' | 'classes',
+	teacherCollegeId: undefined as number | undefined,
+	headmasterLoading: false,
+	classCandidates: [] as HeadmasterClassOption[],
+	selectedClassIds: [] as number[],
+	initialClassIds: [] as number[],
 });
+
+const isTeacherRow = (row: any) => {
+	const t = String(row?.userType ?? routeScopedUserType.value ?? '').toLowerCase();
+	return t === 'teacher' || t === '2' || t.includes('teacher') || t.includes('教师');
+};
 
 const importDialog = reactive({
 	visible: false,
@@ -535,14 +620,14 @@ const onZipRemove = () => {
 };
 
 const submitImport = async () => {
-	if (!importDialog.excelFile) {
-		useMessage().warning('请先选择 Excel（.xlsx）文件');
+	if (!importDialog.excelFile && !importDialog.facesZipFile) {
+		useMessage().warning('请至少选择 Excel（.xlsx）或人脸 zip 其中之一');
 		return;
 	}
 	importDialog.uploading = true;
 	try {
 		const fd = new FormData();
-		fd.append('excel', importDialog.excelFile);
+		if (importDialog.excelFile) fd.append('excel', importDialog.excelFile);
 		if (importDialog.facesZipFile) fd.append('facesZip', importDialog.facesZipFile);
 		const res: any = await importCustomUsers(fd, {
 			strictFaceMatch: importDialog.strictFaceMatch,
@@ -1019,7 +1104,6 @@ const pageListWithOrg = async (params: any) => {
 	const selectedClass = params.studentClassId;
 	const extraFilters = {
 		gender: params.gender,
-		nickname: params.nickname,
 		status: params.status,
 		workCode: params.workCode,
 	};
@@ -1117,19 +1201,15 @@ const formatCodeCell = (r: any) => {
 	return '—';
 };
 
-/** 学院/专业/班级走前端筛选时，性别/昵称/学工号/状态在后端可能未生效，这里再滤一层 */
+/** 学院/专业/班级走前端筛选时，性别/学工号/状态在后端可能未生效，这里再滤一层 */
 const applyExtraQueryFilters = (
 	rows: any[],
-	filters: { gender?: any; nickname?: string; status?: any; workCode?: string }
+	filters: { gender?: any; status?: any; workCode?: string }
 ) => {
 	let list = rows;
 	const g = filters.gender;
 	if (g !== '' && g != null && g !== undefined) {
 		list = list.filter((r) => String(r.gender ?? '') === String(g));
-	}
-	const nick = String(filters.nickname || '').trim();
-	if (nick) {
-		list = list.filter((r) => String(r.nickname || '').includes(nick));
 	}
 	const st = filters.status;
 	if (st !== '' && st != null && st !== undefined) {
@@ -1153,7 +1233,6 @@ const state: BasicTableProps = reactive<BasicTableProps>({
 		accountOrPhone: '',
 		realName: '',
 		gender: '' as string | number | '',
-		nickname: '',
 		workCode: '',
 		status: undefined as number | undefined,
 		studentCollegeId: undefined as number | undefined,
@@ -1181,7 +1260,6 @@ watch(
 const resetQuery = () => {
 	queryRef.value?.resetFields();
 	state.queryForm.gender = '';
-	state.queryForm.nickname = '';
 	state.queryForm.workCode = '';
 	state.queryForm.status = undefined;
 	state.queryForm.studentCollegeId = undefined;
@@ -1222,14 +1300,65 @@ const handleDelete = async (ids: (string | number)[]) => {
 	}
 };
 
-const openAssignRoleDialog = async (row: any) => {
+const loadHeadmasterClassPanel = async (userId: string | number) => {
+	roleDialog.headmasterLoading = true;
+	roleDialog.teacherCollegeId = undefined;
+	roleDialog.classCandidates = [];
+	roleDialog.selectedClassIds = [];
+	roleDialog.initialClassIds = [];
+	try {
+		const detailRes: any = await getCustomUserDetails(userId);
+		const d = detailRes?.data ?? {};
+		const ti = d.teacherInfo ?? d.teacher ?? {};
+		const collegeId = Number(ti.collegeId ?? d.collegeId ?? d.teacherCollegeId);
+		if (!Number.isFinite(collegeId) || collegeId <= 0) {
+			return;
+		}
+		roleDialog.teacherCollegeId = collegeId;
+		const [candRes, mineRes]: any = await Promise.all([
+			listClassHeadmasterCandidates(collegeId),
+			listHeadmasterClassesByTeacher(userId),
+		]);
+		const cands = Array.isArray(candRes?.data) ? candRes.data : [];
+		roleDialog.classCandidates = cands
+			.map((c: any) => ({
+				classId: Number(c.classId ?? c.id),
+				className: String(c.className ?? c.name ?? ''),
+				majorName: c.majorName ? String(c.majorName) : '',
+				headmasterName: c.headmasterName ? String(c.headmasterName) : undefined,
+				headmasterUserId:
+					c.headmasterUserId != null && c.headmasterUserId !== '' ? Number(c.headmasterUserId) : undefined,
+			}))
+			.filter((c: HeadmasterClassOption) => Number.isFinite(c.classId) && c.classId > 0);
+		const mine = Array.isArray(mineRes?.data) ? mineRes.data : [];
+		const ids = mine
+			.map((c: any) => Number(c.id ?? c.classId))
+			.filter((id: number) => Number.isFinite(id) && id > 0);
+		roleDialog.initialClassIds = [...ids];
+		roleDialog.selectedClassIds = [...ids];
+	} catch (err: any) {
+		useMessage().error(err?.msg || '加载班主任班级失败');
+	} finally {
+		roleDialog.headmasterLoading = false;
+	}
+};
+
+const openAssignRoleDialog = async (row: any, initialTab: 'roles' | 'classes' = 'roles') => {
 	roleDialog.visible = true;
 	roleDialog.loading = true;
+	roleDialog.showHeadmasterTab = isTeacherRow(row);
+	roleDialog.activeTab = roleDialog.showHeadmasterTab && initialTab === 'classes' ? 'classes' : 'roles';
 	roleDialog.userId = row.userId;
 	roleDialog.userName = row.realName || row.nickname || row.loginAccount || String(row.userId);
 	roleDialog.selectedRoleIds = [];
 	try {
-		const [rolesRes, assignedRes]: any = await Promise.all([listRole(), getCustomUserRoleIds(row.userId)]);
+		const tasks: Promise<any>[] = [listRole(), getCustomUserRoleIds(row.userId)];
+		if (roleDialog.showHeadmasterTab) {
+			roleDialog.headmasterLoading = true;
+		}
+		const results = await Promise.all(tasks);
+		const rolesRes = results[0];
+		const assignedRes = results[1];
 		const roleRows = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
 		roleDialog.roleOptions = roleRows
 			.map((r: any) => {
@@ -1241,11 +1370,12 @@ const openAssignRoleDialog = async (row: any) => {
 			})
 			.filter(Boolean) as { label: string; value: string }[];
 		const ids = Array.isArray(assignedRes?.data) ? assignedRes.data : [];
-		roleDialog.selectedRoleIds = ids
-			.map((v: any) => String(v ?? '').trim())
-			.filter((v: string) => !!v);
+		roleDialog.selectedRoleIds = ids.map((v: any) => String(v ?? '').trim()).filter((v: string) => !!v);
+		if (roleDialog.showHeadmasterTab) {
+			await loadHeadmasterClassPanel(row.userId);
+		}
 	} catch (err: any) {
-		useMessage().error(err?.msg || '加载角色失败');
+		useMessage().error(err?.msg || '加载失败');
 		roleDialog.visible = false;
 	} finally {
 		roleDialog.loading = false;
@@ -1260,6 +1390,21 @@ const submitAssignRoles = async () => {
 			userId: roleDialog.userId,
 			roleIds: roleDialog.selectedRoleIds,
 		});
+		if (roleDialog.showHeadmasterTab && roleDialog.teacherCollegeId) {
+			const uid = roleDialog.userId;
+			const selected = new Set(roleDialog.selectedClassIds);
+			const initial = new Set(roleDialog.initialClassIds);
+			for (const cid of initial) {
+				if (!selected.has(cid)) {
+					await putClassHeadmaster({ classId: cid, teacherUserId: null });
+				}
+			}
+			for (const cid of selected) {
+				if (!initial.has(cid)) {
+					await putClassHeadmaster({ classId: cid, teacherUserId: uid });
+				}
+			}
+		}
 		useMessage().success(t('common.optSuccessText'));
 		roleDialog.visible = false;
 	} catch (err: any) {
@@ -1566,7 +1711,6 @@ const currentPageTypeLabel = computed(() => {
 	.query-input-account { width: 180px; }
 	.query-input-code { width: 130px; }
 	.query-input-name { width: 120px; }
-	.query-input-nickname { width: 110px; }
 	.query-input-college { width: 150px; }
 	.query-input-major { width: 150px; }
 	.query-input-class { width: 150px; }
@@ -1635,5 +1779,15 @@ const currentPageTypeLabel = computed(() => {
 	}
 	:deep(.el-table .custom-user-row-female:hover td.el-table__cell) {
 		background: #bfdbfe !important;
+	}
+	.headmaster-class-list {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		max-height: 320px;
+		overflow-y: auto;
+	}
+	.headmaster-class-item {
+		margin: 4px 0;
 	}
 </style>

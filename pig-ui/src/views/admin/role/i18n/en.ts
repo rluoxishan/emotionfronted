@@ -27,8 +27,8 @@ export default {
 		scopeRefMajor: 'major',
 		scopeRefTip: 'please select scope target',
 		scopeHeadmaster: 'Head teacher (class)',
-		headmasterScopeHint:
-			'Note: “Head teacher” in the dictionary is display-only. Bind ROLE_HEADMASTER to users and assign head teachers per class under School org → Assign head teacher.',
-		headmasterNotViaScoped: 'Cannot create head-teacher scope this way. Bind ROLE_HEADMASTER and assign per class.',
+		headmasterGuide:
+			'For head teachers, use the fixed system role ROLE_HEADMASTER: assign it under Teacher users → Assign roles / Head-teacher classes, then assign classes (same college only). Do not create a scoped role here.',
+		headmasterNotViaScoped: 'Cannot create head-teacher scope this way. Use ROLE_HEADMASTER.',
 	},
 };

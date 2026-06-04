@@ -151,11 +151,11 @@
 								<td :title="student.phone || student.loginAccount">{{ student.phone || student.loginAccount || '—' }}</td>
 								<td :title="studentCollegeName(student)">{{ studentCollegeName(student) || '—' }}</td>
 								<td :title="studentMajorName(student)">{{ studentMajorName(student) || '—' }}</td>
-								<td><span class="risk-value">{{ student.riskRatios.depression }}%</span></td>
-								<td><span class="risk-value">{{ student.riskRatios.anxiety }}%</span></td>
-								<td><span class="risk-value">{{ student.riskRatios.rage }}%</span></td>
-								<td><span class="risk-value">{{ student.riskRatios.schoolWeariness }}%</span></td>
-								<td><span class="risk-value">{{ student.riskRatios.bullying }}%</span></td>
+								<td><span :class="['risk-value', { 'risk-value--top': isTopRiskValue(student, 'depression') }]">{{ formatRiskPercent(student.riskRatios.depression) }}</span></td>
+								<td><span :class="['risk-value', { 'risk-value--top': isTopRiskValue(student, 'anxiety') }]">{{ formatRiskPercent(student.riskRatios.anxiety) }}</span></td>
+								<td><span :class="['risk-value', { 'risk-value--top': isTopRiskValue(student, 'rage') }]">{{ formatRiskPercent(student.riskRatios.rage) }}</span></td>
+								<td><span :class="['risk-value', { 'risk-value--top': isTopRiskValue(student, 'schoolWeariness') }]">{{ formatRiskPercent(student.riskRatios.schoolWeariness) }}</span></td>
+								<td><span :class="['risk-value', { 'risk-value--top': isTopRiskValue(student, 'bullying') }]">{{ formatRiskPercent(student.riskRatios.bullying) }}</span></td>
 								<td><span :class="['status-tag', statusClass(student.emotionStatus)]">{{ student.emotionStatus }}</span></td>
 								<td :title="student.lastTime">{{ student.lastTime }}</td>
 								<td>
@@ -309,12 +309,29 @@ type StudentEmotionStatusRow = {
 };
 
 type RiskRatios = {
-	depression: number;
-	anxiety: number;
-	rage: number;
-	schoolWeariness: number;
-	bullying: number;
+	depression: number | null;
+	anxiety: number | null;
+	rage: number | null;
+	schoolWeariness: number | null;
+	bullying: number | null;
 };
+
+const EMPTY_RISK_RATIOS: RiskRatios = {
+	depression: null,
+	anxiety: null,
+	rage: null,
+	schoolWeariness: null,
+	bullying: null,
+};
+
+/** 与 pig-upms `EmotionStudentStatusAnalysisService` 写入 remark 的格式一致 */
+const REMARK_RISK_SPECS: { key: keyof RiskRatios; label: string }[] = [
+	{ key: 'depression', label: '抑郁' },
+	{ key: 'anxiety', label: '焦虑' },
+	{ key: 'rage', label: '暴怒' },
+	{ key: 'schoolWeariness', label: '厌学' },
+	{ key: 'bullying', label: '霸凌' },
+];
 
 type StudentRow = {
 	userId?: string | number;
@@ -508,9 +525,29 @@ const riskLabelMap: Record<keyof RiskRatios, string> = {
 	bullying: '霸凌',
 };
 
+function formatRiskPercent(value: number | null | undefined): string {
+	if (value === null || value === undefined) return '—';
+	return `${value}%`;
+}
+
+function topRiskKeys(student: StudentRow): Set<keyof RiskRatios> {
+	const entries = (Object.entries(student.riskRatios) as [keyof RiskRatios, number | null][])
+		.filter((entry): entry is [keyof RiskRatios, number] => entry[1] !== null && entry[1] !== undefined);
+	if (!entries.length) return new Set();
+	const max = Math.max(...entries.map(([, value]) => value));
+	return new Set(entries.filter(([, value]) => value === max).map(([key]) => key));
+}
+
+function isTopRiskValue(student: StudentRow, key: keyof RiskRatios): boolean {
+	return topRiskKeys(student).has(key);
+}
+
 function topRiskText(student: StudentRow): string {
-	const [key, value] = (Object.entries(student.riskRatios) as [keyof RiskRatios, number][])
-		.sort((a, b) => b[1] - a[1])[0] ?? ['anxiety', 0];
+	const entries = (Object.entries(student.riskRatios) as [keyof RiskRatios, number | null][])
+		.filter((entry): entry is [keyof RiskRatios, number] => entry[1] !== null && entry[1] !== undefined)
+		.sort((a, b) => b[1] - a[1]);
+	if (!entries.length) return '—';
+	const [key, value] = entries[0];
 	return `${riskLabelMap[key]} ${value}%`;
 }
 
@@ -891,47 +928,46 @@ function pickPercent(...values: unknown[]): number | undefined {
 	return undefined;
 }
 
-function deriveRiskRatios(raw: any, status: StudentRow['emotionStatus'], warningReason: string): RiskRatios {
-	const fromApi: RiskRatios = {
-		depression: pickPercent(raw?.depressionRatio, raw?.depressionPercent, raw?.depressionRate) ?? 0,
-		anxiety: pickPercent(raw?.anxietyRatio, raw?.anxietyPercent, raw?.anxietyRate) ?? 0,
-		rage: pickPercent(raw?.rageRatio, raw?.angerRatio, raw?.ragePercent, raw?.angerPercent) ?? 0,
-		schoolWeariness: pickPercent(raw?.schoolWearinessRatio, raw?.wearinessRatio, raw?.schoolWearinessPercent, raw?.wearinessPercent) ?? 0,
-		bullying: pickPercent(raw?.bullyingRatio, raw?.bullyingPercent, raw?.bullyingRate) ?? 0,
-	};
-	if (Object.values(fromApi).some((value) => value > 0)) return fromApi;
+/** 解析 remark：「抑郁X%、焦虑X%、暴怒X%、厌学X%、霸凌X%」（与 AI 汇总写入格式一致） */
+function parseRiskRatiosFromRemark(remark?: string | null): RiskRatios | null {
+	const text = String(remark ?? '').trim();
+	if (!text) return null;
 
-	const text = `${raw?.abnormalInfo ?? ''} ${raw?.remark ?? ''} ${raw?.checkType ?? ''} ${warningReason ?? ''}`.toLowerCase();
-	const ratios: RiskRatios = {
-		depression: 0,
-		anxiety: 0,
-		rage: 0,
-		schoolWeariness: 0,
-		bullying: 0,
-	};
-	const scoreMatch = text.match(/(?:分数|得分|score)[:：]?\s*(\d{1,3})/i);
-	const score = clampPercent(Number(scoreMatch?.[1] ?? (status === '异常' ? 76 : 58)));
-	const boost = status === '异常' ? 12 : 0;
-	const setRisk = (key: keyof RiskRatios, value: number) => {
-		ratios[key] = Math.max(ratios[key], clampPercent(value + boost));
-	};
-
-	if (/抑郁|低落|悲伤|难过|sad|depress/.test(text)) setRisk('depression', score || 58);
-	if (/焦虑|恐惧|紧张|害怕|fear|anx/.test(text)) setRisk('anxiety', score || 60);
-	if (/暴怒|愤怒|生气|易怒|angry|rage/.test(text)) setRisk('rage', score || 62);
-	if (/厌学|学习|上课|作业|考试|挂科|逃课/.test(text)) setRisk('schoolWeariness', Math.max(score - 8, 48));
-	if (/霸凌|欺负|孤立|排挤|同学冲突|bully/.test(text)) setRisk('bullying', Math.max(score - 5, 52));
-
-	if (!Object.values(ratios).some((value) => value > 0)) {
-		if (status === '异常') {
-			ratios.anxiety = 72;
-			ratios.depression = 64;
-		} else if (status === '预警') {
-			ratios.anxiety = 56;
-			ratios.depression = 42;
-		}
+	const ratios = { ...EMPTY_RISK_RATIOS };
+	let matched = 0;
+	for (const { key, label } of REMARK_RISK_SPECS) {
+		const m = new RegExp(`${label}\\s*(\\d{1,3})\\s*%`).exec(text);
+		if (!m) continue;
+		ratios[key] = clampPercent(Number(m[1]));
+		matched += 1;
 	}
-	return ratios;
+	return matched === REMARK_RISK_SPECS.length ? ratios : null;
+}
+
+function buildRiskRatiosFromApiFields(raw: any): RiskRatios | null {
+	const specs: { key: keyof RiskRatios; values: unknown[] }[] = [
+		{ key: 'depression', values: [raw?.depressionRatio, raw?.depressionPercent, raw?.depressionRate] },
+		{ key: 'anxiety', values: [raw?.anxietyRatio, raw?.anxietyPercent, raw?.anxietyRate] },
+		{ key: 'rage', values: [raw?.rageRatio, raw?.angerRatio, raw?.ragePercent, raw?.angerPercent] },
+		{
+			key: 'schoolWeariness',
+			values: [raw?.schoolWearinessRatio, raw?.wearinessRatio, raw?.schoolWearinessPercent, raw?.wearinessPercent],
+		},
+		{ key: 'bullying', values: [raw?.bullyingRatio, raw?.bullyingPercent, raw?.bullyingRate] },
+	];
+	const ratios = { ...EMPTY_RISK_RATIOS };
+	let matched = 0;
+	for (const { key, values } of specs) {
+		const picked = pickPercent(...values);
+		if (picked === undefined) continue;
+		ratios[key] = picked;
+		matched += 1;
+	}
+	return matched === specs.length ? ratios : null;
+}
+
+function deriveRiskRatios(raw: any): RiskRatios {
+	return buildRiskRatiosFromApiFields(raw) ?? parseRiskRatiosFromRemark(raw?.remark) ?? { ...EMPTY_RISK_RATIOS };
 }
 
 const formatDisplayTime = (v: unknown): string => {
@@ -1005,7 +1041,7 @@ function normalizeStudentFromStatusVo(raw: any): StudentRow {
 		studentMajorId: undefined,
 		studentClassId: undefined,
 		emotionStatus,
-		riskRatios: deriveRiskRatios(raw, emotionStatus, warningReason),
+		riskRatios: deriveRiskRatios(raw),
 		lastTime,
 		statusRow,
 	};
@@ -1030,7 +1066,7 @@ function applyStatusVoToRow(target: StudentRow, raw: any, statusRow: StudentEmot
 	target.emotionStatus = resolveEmotionStatusLabel(statusRow, noRecords);
 	target.warningReason =
 		String(statusRow?.remark ?? statusRow?.abnormalInfo ?? '').trim() || getWarningReason(noRecords, target.emotionStatus);
-	target.riskRatios = deriveRiskRatios(raw, target.emotionStatus, target.warningReason);
+	target.riskRatios = deriveRiskRatios(raw);
 	target.lastTime = formatDisplayTime(statusRow?.checkTime) || '无';
 }
 
@@ -1493,6 +1529,11 @@ td.select-cell {
 	font-size: 13px;
 	font-weight: 700;
 	color: #475569;
+}
+.risk-value--top {
+	color: #dc2626;
+	font-size: 16px;
+	font-weight: 800;
 }
 tbody tr.user-row:nth-child(4n + 1):not(.row-warning):not(.row-abnormal) td {
 	background: #fffdf8;

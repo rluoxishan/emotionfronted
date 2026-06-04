@@ -27,8 +27,8 @@ export default {
 		scopeRefMajor: '所属专业',
 		scopeRefTip: '请选择范围对象',
 		scopeHeadmaster: '班主任',
-		headmasterScopeHint:
-			'说明：字典中的「班主任」仅供展示。班主任应绑定系统角色 ROLE_HEADMASTER，并通过「组织管理 → 班级 → 指派班主任」维护班级上的班主任。',
-		headmasterNotViaScoped: '不能通过「范围角色」创建班主任类型，请绑定 ROLE_HEADMASTER 并在班级上指派班主任。',
+		headmasterGuide:
+			'班主任请使用系统固定角色「班主任」(ROLE_HEADMASTER)：在教师管理 → 分配角色 / 班主任班级 中勾选；再在教师「班主任班级」或组织管理 → 班级中指派所带班级（限教师所属学院，不可跨学院）。勿在此创建「范围角色」。',
+		headmasterNotViaScoped: '不能通过「范围角色」创建班主任类型，请使用系统角色 ROLE_HEADMASTER。',
 	},
 };

@@ -449,15 +449,33 @@ async function resolveClassTeacherFkId(): Promise<number | null> {
 	}
 }
 
+function resolveMajorCollegeId(majorId: number | undefined): number | undefined {
+	if (majorId == null || !Number.isFinite(Number(majorId))) return undefined;
+	for (const n of Object.values(nodeMap.value) as any[]) {
+		if (n?.type !== 'major' || Number(n.refId ?? n.id) !== Number(majorId)) continue;
+		if (n.collegeId != null && n.collegeId !== '') return Number(n.collegeId);
+		const p = nodeMap.value[n.parentId];
+		if (p?.type === 'college') return Number(p.refId ?? p.id);
+	}
+	return undefined;
+}
+
 const remoteTeacher = async (query: string) => {
 	teacherLoading.value = true;
 	try {
-		const res: any = await customUserPage({
+		const params: Record<string, any> = {
 			userType: 'teacher',
 			current: 1,
 			size: 30,
 			realName: query || undefined,
-		});
+		};
+		if (entity.value === 'class') {
+			const collegeId = resolveMajorCollegeId(form.majorId);
+			if (collegeId != null && Number.isFinite(collegeId)) {
+				params.teacherCollegeId = collegeId;
+			}
+		}
+		const res: any = await customUserPage(params);
 		const rows = Array.isArray(res?.data?.records) ? res.data.records : [];
 		teacherOptions.value = rows.map((r: any) => {
 			const tiId = pickTeacherInfoIdFromListRow(r);
@@ -551,6 +569,12 @@ async function loadDetail() {
 			}
 			if (d.status != null) form.status = Number(d.status);
 			classTeacherIdFromUserPick.value = false;
+			const hmName = d.headmasterName ?? d.headmaster_name;
+			const hmAcc = d.headmasterLoginAccount ?? d.headmaster_login_account;
+			if (form.teacherId != null && form.teacherId > 0 && hmName) {
+				const label = hmAcc ? `${hmName} / ${hmAcc}` : String(hmName);
+				pushTeacherOption(form.teacherId, label, true);
+			}
 		} catch {
 			showDetailHint.value = true;
 		}
@@ -608,15 +632,25 @@ const openDialog = (opts: {
 				await loadGradesWhenNoTree();
 				await remoteTeacher('');
 				if (form.teacherId != null && form.teacherId > 0) {
-					try {
-						const pr = await getCustomUserProfile(form.teacherId);
-						const b = pr?.data?.base;
-						if (b) {
-							const name = String(b.realName ?? b.nickname ?? b.loginAccount ?? form.teacherId);
-							pushTeacherOption(form.teacherId, `${name}${b.loginAccount ? ` / ${b.loginAccount}` : ''}`, true);
+					const hmName = opts.row?.headmasterName ?? opts.row?.headmaster_name;
+					const hmAcc = opts.row?.headmasterLoginAccount ?? opts.row?.headmaster_login_account;
+					if (hmName) {
+						const label = hmAcc ? `${hmName} / ${hmAcc}` : String(hmName);
+						pushTeacherOption(form.teacherId, label, true);
+					} else {
+						const hmUid = Number(opts.row?.headmasterUserId ?? opts.row?.headmaster_user_id);
+						if (Number.isFinite(hmUid) && hmUid > 0) {
+							try {
+								const pr = await getCustomUserProfile(hmUid);
+								const b = pr?.data?.base ?? pr?.data;
+								if (b) {
+									const name = String(b.realName ?? b.nickname ?? b.loginAccount ?? hmUid);
+									pushTeacherOption(form.teacherId, `${name}${b.loginAccount ? ` / ${b.loginAccount}` : ''}`, true);
+								}
+							} catch {
+								pushTeacherOption(form.teacherId, String(form.teacherId), true);
+							}
 						}
-					} catch {
-						pushTeacherOption(form.teacherId, `${t('schoolOrg.teacherId')}:${form.teacherId}`, true);
 					}
 				}
 				majorOptsBoost.value = [];

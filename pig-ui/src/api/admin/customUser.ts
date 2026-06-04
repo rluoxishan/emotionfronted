@@ -86,7 +86,7 @@ export const assignCustomUserRoles = (data: { userId: string | number; roleIds: 
 	});
 };
 
-/** 批量导入（Excel 必传，zip 可选） */
+/** 批量导入（excel、facesZip 至少传一个；仅 zip 时更新已存在用户人脸） */
 export const importCustomUsers = (
 	formData: FormData,
 	params?: { strictFaceMatch?: boolean; dryRun?: boolean }

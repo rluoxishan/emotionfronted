@@ -73,6 +73,13 @@ export default {
 		assignRolesTitle: '分配用户角色',
 		assignRolesPlaceholder: '请选择角色（可多选）',
 		assignRolesEmpty: '暂无可分配角色',
+		headmasterClasses: '班主任班级',
+		headmasterDialogTitle: '班主任身份与班级',
+		headmasterTabRoles: '系统角色',
+		headmasterTabClasses: '所带班级',
+		headmasterTabClassesHint: '仅可选择该教师所属学院下的班级；保存时将自动补绑「班主任」角色（若尚未绑定）。',
+		headmasterNoCollege: '请先在用户详情中为该教师设置所属学院',
+		headmasterNoCandidates: '该学院下暂无可用班级',
 	},
 	sysuser: {
 		index: '#',

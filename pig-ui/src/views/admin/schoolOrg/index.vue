@@ -189,6 +189,7 @@
 					<el-option v-for="o in hmTeacherOptions" :key="o.value" :label="o.label" :value="o.value" />
 				</el-select>
 				<div class="text-secondary text-sm mt10">{{ $t('schoolOrg.headmasterAssignTip') }}</div>
+				<div v-if="headmasterDlg.collegeId" class="text-secondary text-sm mt6">{{ $t('schoolOrg.headmasterCollegeFilterTip') }}</div>
 				<template #footer>
 					<el-button @click="headmasterDlg.visible = false">{{ $t('common.cancelButtonText') }}</el-button>
 					<el-button type="primary" :loading="headmasterDlg.saving" @click="submitHeadmasterAssign">
@@ -203,7 +204,7 @@
 <script setup lang="ts" name="schoolOrgManage">
 import {
 	schoolOrgTree,
-	schoolOrgClassPage,
+	listSchoolClasses,
 	schoolOrgGradeList,
 	deleteCollege,
 	deleteMajor,
@@ -226,6 +227,7 @@ const headmasterDlg = reactive({
 	visible: false,
 	classId: 0,
 	className: '',
+	collegeId: undefined as number | undefined,
 	teacherUserId: undefined as number | undefined,
 	saving: false,
 });
@@ -237,20 +239,30 @@ function openHeadmasterDialog(row: any) {
 	if (!Number.isFinite(id) || id <= 0) return;
 	headmasterDlg.classId = id;
 	headmasterDlg.className = String(row.className ?? row.name ?? '');
-	headmasterDlg.teacherUserId = undefined;
+	headmasterDlg.collegeId = selectedCollege.value ? collegeIdOf(selectedCollege.value) : undefined;
+	const hmUid = readHeadmasterUserId(row);
+	headmasterDlg.teacherUserId = hmUid > 0 ? hmUid : undefined;
 	headmasterDlg.visible = true;
-	nextTick(() => remoteHmTeacher(''));
+	nextTick(async () => {
+		ensureHmTeacherOption(row);
+		await remoteHmTeacher('');
+		ensureHmTeacherOption(row);
+	});
 }
 
 async function remoteHmTeacher(query: string) {
 	hmTeacherLoading.value = true;
 	try {
-		const res: any = await customUserPage({
+		const params: Record<string, any> = {
 			userType: 'teacher',
 			current: 1,
 			size: 40,
 			realName: query || undefined,
-		});
+		};
+		if (headmasterDlg.collegeId != null && Number.isFinite(headmasterDlg.collegeId)) {
+			params.teacherCollegeId = headmasterDlg.collegeId;
+		}
+		const res: any = await customUserPage(params);
 		const rows = Array.isArray(res?.data?.records) ? res.data.records : [];
 		hmTeacherOptions.value = rows
 			.map((r: any) => {
@@ -327,6 +339,9 @@ async function loadTreeFlat() {
 					...n,
 					majorId: n.majorId ?? ctx?.majorRefId,
 					gradeId: n.gradeId ?? ctx?.gradeRefId,
+					teacherId: n.teacherId,
+					headmasterUserId: n.headmasterUserId,
+					headmasterName: n.headmasterName,
 				});
 			}
 			const nextCtx =
@@ -469,6 +484,8 @@ function readTeacherId(row: any): number {
 
 function readTeacherName(row: any): string | undefined {
 	const n =
+		row?.headmasterName ??
+		row?.headmaster_name ??
 		row?.teacherName ??
 		row?.teacher_name ??
 		row?.teacherRealName ??
@@ -479,12 +496,26 @@ function readTeacherName(row: any): string | undefined {
 	return undefined;
 }
 
+function readHeadmasterUserId(row: any): number {
+	const v = row?.headmasterUserId ?? row?.headmaster_user_id;
+	if (v == null || v === '') return 0;
+	const n = Number(v);
+	return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 function displayTeacherCell(row: any) {
-	const name = readTeacherName(row);
-	if (name) return name;
-	const tid = readTeacherId(row);
-	if (tid) return String(tid);
-	return '—';
+	return readTeacherName(row) || '—';
+}
+
+function ensureHmTeacherOption(row?: any) {
+	const uid = row ? readHeadmasterUserId(row) : headmasterDlg.teacherUserId ?? 0;
+	if (!uid || uid <= 0) return;
+	const name = row ? readTeacherName(row) : undefined;
+	const acc = row?.headmasterLoginAccount ?? row?.headmaster_login_account;
+	const label = name ? (acc ? `${name} / ${acc}` : name) : String(uid);
+	if (!hmTeacherOptions.value.some((o) => o.value === uid)) {
+		hmTeacherOptions.value = [{ value: uid, label }, ...hmTeacherOptions.value];
+	}
 }
 
 const teacherDisplayNameCache = new Map<number, string>();
@@ -492,32 +523,39 @@ const teacherDisplayNameCache = new Map<number, string>();
 async function fillTeacherNamesForRows(rows: any[]) {
 	const toFetch = new Set<number>();
 	for (const r of rows) {
-		const tid = readTeacherId(r);
-		if (!tid || readTeacherName(r)) continue;
-		const cached = teacherDisplayNameCache.get(tid);
-		if (cached) {
-			r.teacherName = cached;
-			continue;
+		if (readTeacherName(r)) continue;
+		const uid = readHeadmasterUserId(r);
+		if (uid) {
+			const cached = teacherDisplayNameCache.get(uid);
+			if (cached) {
+				r.teacherName = cached;
+				r.headmasterName = cached;
+				continue;
+			}
+			toFetch.add(uid);
 		}
-		toFetch.add(tid);
 	}
 	await Promise.all(
-		[...toFetch].map(async (tid) => {
+		[...toFetch].map(async (uid) => {
 			try {
-				const pr: any = await getCustomUserProfile(tid);
-				const b = pr?.data?.base;
+				const pr: any = await getCustomUserProfile(uid);
+				const b = pr?.data?.base ?? pr?.data;
 				const nm = b ? String(b.realName ?? b.nickname ?? b.loginAccount ?? '').trim() : '';
-				if (nm) teacherDisplayNameCache.set(tid, nm);
+				if (nm) teacherDisplayNameCache.set(uid, nm);
 			} catch {
-				/* teacher_info.id 与 custom-user 的 userId 不一致时会失败，需后端在分页/树中返回教师姓名 */
+				/* 优先使用 /class/list 或组织树返回的 headmasterName */
 			}
 		}),
 	);
 	for (const r of rows) {
-		const tid = readTeacherId(r);
-		if (tid && !readTeacherName(r)) {
-			const c = teacherDisplayNameCache.get(tid);
-			if (c) r.teacherName = c;
+		if (readTeacherName(r)) continue;
+		const uid = readHeadmasterUserId(r);
+		if (uid) {
+			const c = teacherDisplayNameCache.get(uid);
+			if (c) {
+				r.teacherName = c;
+				r.headmasterName = c;
+			}
 		}
 	}
 }
@@ -542,6 +580,9 @@ function mapClassRowFromAny(c: any, mid: number): any | null {
 					: undefined,
 		teacherId: readTeacherId(c),
 		teacherName: readTeacherName(c),
+		headmasterUserId: readHeadmasterUserId(c),
+		headmasterName: readTeacherName(c),
+		headmasterLoginAccount: c.headmasterLoginAccount ?? c.headmaster_login_account,
 	};
 }
 
@@ -720,17 +761,16 @@ async function loadClasses() {
 	try {
 		let list: any[] = [];
 		try {
-			const res: any = await schoolOrgClassPage({
+			const res: any = await listSchoolClasses({
 				majorId: mid,
-				current: 1,
-				size: 500,
+				keyword: classQuery.name || undefined,
 			});
-			const records = res?.data?.records;
-			if (Array.isArray(records) && records.length) {
+			const records = Array.isArray(res?.data) ? res.data : [];
+			if (records.length) {
 				list = records.map((c: any) => mapClassRowFromAny(c, mid)).filter(Boolean);
 			}
 		} catch {
-			/* 分页未实现时走树 */
+			/* 接口失败时走树 */
 		}
 		if (!list.length) {
 			const flat = await loadTreeFlat();
@@ -754,9 +794,9 @@ async function loadClasses() {
 				)
 				.filter(Boolean);
 		}
-		if (classQuery.name) {
+		if (classQuery.name && list.length) {
 			const kw = String(classQuery.name).toLowerCase();
-			list = list.filter((c: any) => String(c.className || '').toLowerCase().includes(kw));
+			list = list.filter((c: any) => String(c.className || c.name || '').toLowerCase().includes(kw));
 		}
 		const total = list.length;
 		let records = pageSlice(list, classPage.current, classPage.size);
@@ -769,6 +809,9 @@ async function loadClasses() {
 				classCode: r.classCode ?? r.class_code ?? treeCodeMaps.clazz[id] ?? r.code ?? '',
 				teacherId: readTeacherId(r),
 				teacherName: readTeacherName(r),
+				headmasterUserId: readHeadmasterUserId(r),
+				headmasterName: readTeacherName(r),
+				headmasterLoginAccount: r.headmasterLoginAccount ?? r.headmaster_login_account,
 			};
 		});
 		await fillTeacherNamesForRows(records);
@@ -831,6 +874,8 @@ function treeRowClass(row: any) {
 	const id = Number(row.id ?? row.classId ?? row.refId);
 	const mid = selectedMajor.value ? majorIdOf(selectedMajor.value) : row.majorId;
 	const tid = readTeacherId(row);
+	const hmUid = readHeadmasterUserId(row);
+	const hmName = readTeacherName(row);
 	return {
 		...row,
 		type: 'class',
@@ -843,8 +888,11 @@ function treeRowClass(row: any) {
 		gradeId: row.gradeId != null ? Number(row.gradeId) : undefined,
 		teacherId: tid,
 		teacher_id: tid || row.teacher_id,
-		teacherName: readTeacherName(row),
-		teacher_name: readTeacherName(row),
+		headmasterUserId: hmUid || undefined,
+		headmasterName: hmName,
+		headmasterLoginAccount: row?.headmasterLoginAccount ?? row?.headmaster_login_account,
+		teacherName: hmName,
+		teacher_name: hmName,
 	};
 }
 
