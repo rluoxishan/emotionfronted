@@ -123,9 +123,7 @@
       <view class="todo-list" v-if="todoList.length > 0">
         <view class="todo-item" v-for="(item, index) in todoList" :key="item.task_id || index">
           <view class="todo-main" @click="!isPastDay && openEditModal(item)">
-            <view class="todo-check-icon" :class="{'checked': item.completed}">
-              <text>✓</text>
-            </view>
+            <image class="todo-type-icon" :src="getActionTypeIcon(item.task_type)" mode="aspectFit" />
             <view class="todo-text">
               <text class="todo-name" :class="{'completed-text': item.completed}">{{ item.theme }}</text>
               <view v-if="item.plan && !planNeedsInnerScroll(item.plan)" class="todo-plan-inline">
@@ -480,6 +478,23 @@ const blockPageScrollBehindOverlay = () => {}
 
 const TASK_TYPE_LABELS = ['无', '健身训练型', '竞技运动型', '日常活动型', '康复拉伸型', '身心放松型', '睡眠调理型', '其他类型']
 const TASK_TYPE_VALUES = ['', '健身训练型', '竞技运动型', '日常活动型', '康复拉伸型', '身心放松型', '睡眠调理型', '其他类型']
+
+/** 行动类型 → 图标路径映射 */
+const ACTION_TYPE_ICON_MAP = {
+  '健身训练型': '/static/action/fitness.png',
+  '竞技运动型': '/static/action/sports.png',
+  '日常活动型': '/static/action/daily.png',
+  '康复拉伸型': '/static/action/rehab.png',
+  '身心放松型': '/static/action/relax.png',
+  '睡眠调理型': '/static/action/sleep.png',
+  '其他类型': '/static/action/other.png',
+}
+const DEFAULT_ACTION_ICON = '/static/action/other.png'
+
+const getActionTypeIcon = (type) => {
+  if (!type) return DEFAULT_ACTION_ICON
+  return ACTION_TYPE_ICON_MAP[type] || DEFAULT_ACTION_ICON
+}
 
 const loading = ref(true)
 const submitting = ref(false)
@@ -885,6 +900,7 @@ const progressRingStyle = computed(() => {
 })
 
 const currentPlan = computed(() => todoList.value.find((item) => !item.completed) || null)
+
 
 const editTargetCompleted = computed(() => {
   if (taskModalMode.value !== 'edit' || editingTaskId.value == null) return false
@@ -1841,7 +1857,6 @@ onPullDownRefresh(async () => {
   color: #c8c8c8;
 }
 
-.todo-card--past .todo-check-icon.checked,
 .todo-card--past .todo-check-btn.checked {
   background: #f0f2f5;
   border-color: #c8c8c8;
@@ -1853,7 +1868,7 @@ onPullDownRefresh(async () => {
   justify-content: space-between;
   align-items: flex-start;
   padding: 24rpx 0;
-  border-bottom: 1rpx solid #f0f5f9;
+  border-bottom: 1rpx solid #d0d8dd;
 }
 
 .todo-main {
@@ -1866,24 +1881,15 @@ onPullDownRefresh(async () => {
   box-sizing: border-box;
 }
 
-.todo-check-icon {
+.todo-type-icon {
   flex-shrink: 0;
-  width: 52rpx;
-  height: 52rpx;
+  width: 72rpx;
+  height: 72rpx;
   border-radius: 50%;
-  border: 3rpx solid #636e72;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 20rpx;
-  margin-top: 4rpx;
-  color: #636e72;
-}
-
-.todo-check-icon.checked {
-  background: #d9f7be;
-  border-color: #52c41a;
-  color: #52c41a;
+  margin-right: 16rpx;
+  margin-top: 2rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.08);
+  border: 2rpx solid rgba(0,0,0,0.06);
 }
 
 .todo-text {
@@ -2272,7 +2278,7 @@ onPullDownRefresh(async () => {
   display: flex;
   align-items: flex-start;
   padding: 20rpx 0;
-  border-bottom: 1rpx solid #f0f5f9;
+  border-bottom: 1rpx solid #d0d8dd;
 }
 
 .ai-plan-check {
@@ -2361,7 +2367,7 @@ onPullDownRefresh(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 24rpx 0;
-  border-bottom: 1rpx solid #f0f5f9;
+  border-bottom: 1rpx solid #d0d8dd;
 }
 
 .copy-history-main {

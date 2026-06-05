@@ -80,6 +80,18 @@ src/
 
 ## 修改历史
 
+### 2026-06-04 · 行动页 UI 重构 + 行动类型图标 + 细节优化
+- **新增** `src/static/action/`：7 张 40×40 圆形 PNG 类型图标（健身/竞技/日常/康复/放松/睡眠/其他）
+- **修改** `src/pages/action/action.vue`：
+  - 顶端日期切换栏（左右箭头 + 日历面板 + 月份切换）
+  - 过期日期隐藏操作按钮、禁止编辑和标记完成
+  - 列表左侧替换为 84rpx 圆形类型图标（`getActionTypeIcon` 映射 7 种类型）
+  - 行动间分隔线加深（`#d0d8dd`）
+  - 新增"从历史复制"按钮（今日可见）
+- **修改** `src/pages/index/capture.vue`：日历 emoji → 图片，选择器白边透明，图标放大
+- **修改** `src/pages/calendar/index.vue`：图表 Y 轴 emoji → 图片
+- **效果**：类型可视化、过期保护、日期自由切换
+
 ### 2026-06-03 · 情绪图标替换为 PNG 图片
 - **新增** `src/static/emotion/`：9 张 40×40 PNG 图标（8 情绪 + 1 云朵）
 - **生成** `anxious.png`/`tired.png`/`mixed.png`：PIL 绘制，风格与原有图标一致（圆形脸、彩色边缘、深色眉眼、高光）
